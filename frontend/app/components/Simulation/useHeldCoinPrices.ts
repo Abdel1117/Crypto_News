@@ -60,7 +60,8 @@ export function useHeldCoinPrices({
     const coinIds = coinsHeldSince(trades, from);
     let cancelled = false;
 
-    Promise.all(
+    // Never rejects: each request falls back to an empty history.
+    void Promise.all(
       coinIds.map((id) =>
         callOhlc(currency, timeframe, id)
           .then((rows: unknown) =>
