@@ -65,6 +65,25 @@ describe("simulationSlice", () => {
     expect(state.trades).toHaveLength(1);
   });
 
+  it("keeps only the start of the simulation, not a snapshot per trade", () => {
+    // The curve is rebuilt from the trades and the price history: a snapshot
+    // taken at trade time valued the other coins at cost, which was wrong.
+    const state = simulationReducer(
+      baseState,
+      executeTrade({
+        coinId: "btc",
+        coinName: "Bitcoin",
+        coinSymbol: "btc",
+        coinImage: "img.png",
+        type: "buy",
+        amount: 1,
+        price: 100,
+      }),
+    );
+
+    expect(state.portfolioSnapshots).toEqual(baseState.portfolioSnapshots);
+  });
+
   it("ignores a buy when the balance is insufficient", () => {
     const state = simulationReducer(
       { ...baseState, balance: 10 },

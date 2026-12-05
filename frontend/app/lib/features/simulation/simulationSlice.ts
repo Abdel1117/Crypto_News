@@ -35,6 +35,11 @@ export interface SimulationState {
   holdings: Holding[];
   trades: Trade[];
   realizedPnl: number;
+  /**
+   * The first entry marks the start of the simulation. The performance curve
+   * is rebuilt from the trades and the price history; older saves may still
+   * hold one snapshot per trade, which are no longer read.
+   */
   portfolioSnapshots: PortfolioSnapshot[];
 }
 
@@ -164,15 +169,6 @@ const simulationSlice = createSlice({
         priceAtTrade: price,
         total,
         date: new Date().toISOString(),
-      });
-
-      const holdingsValue = state.holdings.reduce(
-        (sum, h) => sum + h.amount * (h.coinId === coinId ? price : h.avgBuyPrice),
-        0,
-      );
-      state.portfolioSnapshots.push({
-        date: new Date().toISOString(),
-        value: state.balance + holdingsValue,
       });
 
       saveState({
