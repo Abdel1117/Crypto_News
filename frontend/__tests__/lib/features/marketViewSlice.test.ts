@@ -59,16 +59,18 @@ describe("marketViewSlice thunk", () => {
     expect(callOhlc).toHaveBeenCalledWith("usd", "1d", "bitcoin");
   });
 
-  it("resolves with the error instead of throwing when the api call fails", async () => {
-    const error = new Error("api down");
-    vi.mocked(callOhlc).mockRejectedValue(error);
+  it("rejects and records the error when the api call fails", async () => {
+    vi.mocked(callOhlc).mockRejectedValue(new Error("api down"));
     const store = makeStore();
 
-    await store.dispatch(
+    const action = await store.dispatch(
       fetchOhlcData({ currency: "usd", selectedTimeFrame: "1d", cryptoId: "bitcoin" }) as any,
     );
 
-    expect(store.getState().marketView.ohlcLoading).toBe(false);
-    expect(store.getState().marketView.ohlc).toBe(error);
+    expect(fetchOhlcData.rejected.match(action)).toBe(true);
+    const state = store.getState().marketView;
+    expect(state.ohlcLoading).toBe(false);
+    expect(state.ohlc).toEqual([]);
+    expect(state.ohlcError).toBe("Erreur lors du chargement des données OHLC");
   });
 });
