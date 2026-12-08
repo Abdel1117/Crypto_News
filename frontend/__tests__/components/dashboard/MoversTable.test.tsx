@@ -67,7 +67,6 @@ describe("MoversTable", () => {
     vi.clearAllMocks();
     vi.mocked(useAppDispatch).mockReturnValue(dispatch);
     vi.mocked(useAppSelector).mockImplementation((selector) =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       selector(state as any),
     );
   });

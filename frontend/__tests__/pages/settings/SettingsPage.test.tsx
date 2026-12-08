@@ -29,7 +29,6 @@ import SettingsPage, { metadata } from "../../../app/(app)/settings/page";
 
 function setAuth(isAuthenticated: boolean, initializing = false) {
   vi.mocked(useAppSelector).mockImplementation((selector) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selector({ auth: { isAuthenticated, initializing } } as any),
   );
 }

@@ -4,7 +4,7 @@ import { fetchOhlcData } from "./marketViewThunk";
 export interface MarketViewState {
 	selectedSymbol: string;
 	selectedTimeFrame:  "1d" | "1w" | "1m" | "1y";
-	ohlc: any[];
+	ohlc: unknown[];
 	ohlcLoading: boolean;
 	ohlcError?: string | null;
 }

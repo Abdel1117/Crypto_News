@@ -21,7 +21,6 @@ type FakeAuthState = { isAuthenticated: boolean; expiresAt: number | null };
 
 function mockAuthState(auth: FakeAuthState) {
   vi.mocked(useAppSelector).mockImplementation(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (selector: any) => selector({ auth }),
   );
 }

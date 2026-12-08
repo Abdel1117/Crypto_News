@@ -114,7 +114,6 @@ const baseState = {
 function withState(patch: Partial<typeof baseState>) {
   const state = { ...baseState, ...patch };
   vi.mocked(useAppSelector).mockImplementation((selector) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selector(state as any),
   );
 }

@@ -12,10 +12,15 @@ workflows:
           filters:
             branches:
               only: prod
+      - build-frontend:
+          filters:
+            branches:
+              only: prod
       - deploy:
           requires:
             - test-frontend
             - test-backend
+            - build-frontend
           filters:
             branches:
               only: prod

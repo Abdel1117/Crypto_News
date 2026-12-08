@@ -24,7 +24,6 @@ const coins = [
 
 function setup(holdings: unknown[]) {
   vi.mocked(useAppSelector).mockImplementation((selector) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selector({
       simulation: {
         balance: 0,

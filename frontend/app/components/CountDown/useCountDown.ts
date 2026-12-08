@@ -47,6 +47,7 @@ export function useCountDown({
 
     // Applique immédiatement l'heure réelle après hydration.
     // (évite un "flash" à 0 si initialNowMs n'est pas fourni)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setNowMs(effectiveNowProvider());
 
     let intervalId: number | undefined;
