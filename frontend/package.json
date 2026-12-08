@@ -8,7 +8,7 @@
     "coverage": "vitest run --coverage",
     "start": "next start",
     "lint": "eslint",
-    "type-check": "tsc",
+    "type-check": "next typegen && tsc",
     "test": "vitest"
   },
   "dependencies": {
