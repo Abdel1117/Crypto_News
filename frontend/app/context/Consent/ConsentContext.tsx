@@ -145,6 +145,9 @@ export function ConsentProvider({ children }: Readonly<{ children: ReactNode }>)
 
   // 1. Hydrate from storage once, client-side only.
   useEffect(() => {
+    // Read after mount on purpose: the server render and the first client
+    // render match, and `hydrated` keeps trackers off until it's known.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(loadConsent());
     setHydrated(true);
   }, []);

@@ -32,6 +32,9 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
 
   // Init depuis localStorage (ou fallback)
   useEffect(() => {
+    // localStorage only exists in the browser: it's read after mount so the
+    // server render and the first client render match (no hydration error).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
 
     let initial: Theme = "light";

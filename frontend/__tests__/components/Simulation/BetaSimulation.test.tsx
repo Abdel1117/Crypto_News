@@ -98,7 +98,6 @@ describe("BetaSimulation", () => {
     vi.mocked(useIsDesktop).mockReturnValue(true);
     vi.mocked(useMediaQuery).mockReturnValue(true);
     vi.mocked(useAppSelector).mockImplementation((selector) =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       selector({ prices: { coins: [] } } as any),
     );
   });

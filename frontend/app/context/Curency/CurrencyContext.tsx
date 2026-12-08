@@ -29,6 +29,9 @@ export function CurrencyProvider({ children }: Readonly<{ children: React.ReactN
   useEffect(() => {
     const stored = localStorage.getItem("currency");
     if (stored === "usd" || stored === "eur") {
+      // localStorage only exists in the browser: it's read after mount so the
+      // server render and the first client render match (no hydration error).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrency(stored);
     }
   }, []);
