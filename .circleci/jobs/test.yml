@@ -8,17 +8,19 @@ jobs:
     steps:
       - checkout:
           path: ~/project
+      # npm's download cache: `npm ci` deletes node_modules before installing,
+      # so caching node_modules itself would never be used.
       - restore_cache:
           keys:
-            - frontend-deps-v1-{{ checksum "package.json" }}
-            - frontend-deps-v1-
+            - frontend-npm-v2-{{ checksum "package-lock.json" }}
+            - frontend-npm-v2-
       - run:
           name: Install dependencies
           command: npm ci
       - save_cache:
-          key: frontend-deps-v1-{{ checksum "package.json" }}
+          key: frontend-npm-v2-{{ checksum "package-lock.json" }}
           paths:
-            - node_modules
+            - ~/.npm
       - run:
           name: Run unit tests
           command: npm run coverage
