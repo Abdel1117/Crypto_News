@@ -151,3 +151,90 @@ describe("TradeForm", () => {
     expect(screen.getByRole("button", { name: /Vendre 2,000000 BTC/ })).toBeTruthy();
   });
 });
+
+describe("TradeForm — limits of the quantity field", () => {
+  const dispatch = vi.fn();
+  const quantity = () => screen.getByLabelText("Quantité") as HTMLInputElement;
+  const summaryValue = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
+  const holding = (amount: number) => ({
+    coinId: "btc",
+    coinName: "Bitcoin",
+    coinSymbol: "btc",
+    coinImage: "/btc.png",
+    amount,
+    avgBuyPrice: 90,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAppDispatch).mockReturnValue(dispatch);
+    vi.mocked(useCurrency).mockReturnValue({ currency: "eur", setCurrency: vi.fn() });
+    setupSelector({ simulation: { balance: 1000, holdings: [] }, exchangeRate: { usdPerEur: 1.1 } });
+  });
+
+  it("ignores what can't be a quantity", () => {
+    render(<TradeForm coins={coins} selectedId="btc" handleSymbolChange={vi.fn()} />);
+
+    fireEvent.change(quantity(), { target: { value: "abc" } });
+    expect(quantity().value).toBe("");
+
+    fireEvent.change(quantity(), { target: { value: "99999999999999999999999999999999999999" } });
+    expect(quantity().value).toBe("");
+
+    fireEvent.change(quantity(), { target: { value: "999999999999" } });
+    fireEvent.change(quantity(), { target: { value: "9999999999999" } });
+    expect(quantity().value).toBe("999999999999");
+  });
+
+  it("shows no estimate for a purchase above the balance", () => {
+    render(<TradeForm coins={coins} selectedId="btc" handleSymbolChange={vi.fn()} />);
+
+    fireEvent.change(quantity(), { target: { value: "999999999999" } });
+
+    expect(summaryValue("Total estimé")).toBe("—");
+    expect(screen.getByText("Montant supérieur au solde disponible.")).toBeTruthy();
+  });
+
+  it("shows no estimate for a sale above the holding", () => {
+    setupSelector({ simulation: { balance: 1000, holdings: [holding(2)] }, exchangeRate: { usdPerEur: 1.1 } });
+    render(<TradeForm coins={coins} selectedId="btc" handleSymbolChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vendre" }));
+
+    fireEvent.change(quantity(), { target: { value: "999999999999" } });
+
+    expect(summaryValue("Total estimé")).toBe("—");
+    expect(summaryValue("PnL réalisé")).toBe("—");
+    expect(screen.getByRole("button", { name: "Vendre du Bitcoin" })).toBeTruthy();
+    expect(screen.getByText("Quantité supérieure à votre position.")).toBeTruthy();
+  });
+
+  it("Max buys as much as the balance allows, rounded down", () => {
+    const third = [{ id: "xyz", symbol: "xyz", name: "Xyz", image: "/x.png", price: 3, market_cap: 1, change_24h: 0 }];
+    render(<TradeForm coins={third} selectedId="xyz" handleSymbolChange={vi.fn()} />);
+
+    fireEvent.click(screen.getByText("Max"));
+
+    expect(quantity().value).toBe("333,333333333333");
+    fireEvent.click(screen.getByRole("button", { name: "Acheter du Xyz" }));
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: expect.objectContaining({ type: "buy", amount: 333.333333333333 }) }),
+    );
+  });
+
+  it("Max sells the whole holding, even beyond the field's decimals", () => {
+    setupSelector({
+      simulation: { balance: 1000, holdings: [holding(0.1111111111111111)] },
+      exchangeRate: { usdPerEur: 1.1 },
+    });
+    render(<TradeForm coins={coins} selectedId="btc" handleSymbolChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vendre" }));
+
+    fireEvent.click(screen.getByText("Max"));
+    expect(quantity().value).toBe("0,111111111111");
+    fireEvent.click(screen.getByRole("button", { name: /^Vendre 0,111111/ }));
+
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: expect.objectContaining({ type: "sell", amount: 0.1111111111111111 }) }),
+    );
+  });
+});

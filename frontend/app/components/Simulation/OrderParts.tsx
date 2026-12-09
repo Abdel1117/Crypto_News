@@ -42,9 +42,10 @@ export function OrderSummary({ rows }: Readonly<{ rows: SummaryRow[] }>) {
     <dl className="m-0 flex flex-col gap-2 text-sm lg:text-[13px] n-tnum">
       {rows.map((r) => (
         <div key={r.label} className="flex justify-between gap-3">
-          <dt className="text-(--n-neutral-400)">{r.label}</dt>
+          <dt className="shrink-0 text-(--n-neutral-400)">{r.label}</dt>
+          {/* A long value wraps instead of overflowing the form. */}
           <dd
-            className={`m-0 ${r.strong ? "font-medium" : ""}`}
+            className={`m-0 min-w-0 text-right wrap-anywhere ${r.strong ? "font-medium" : ""}`}
             style={r.color ? { color: r.color } : undefined}
           >
             {r.value}
