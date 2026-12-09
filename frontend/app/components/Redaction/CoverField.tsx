@@ -66,12 +66,9 @@ export default function CoverField({
               </span>
             )}
             {uploading && (
-              <span
-                role="status"
-                className="absolute inset-0 grid place-items-center bg-black/60 text-sm text-white"
-              >
+              <output className="absolute inset-0 grid place-items-center bg-black/60 text-sm text-white">
                 Envoi de l’image…
-              </span>
+              </output>
             )}
           </div>
 

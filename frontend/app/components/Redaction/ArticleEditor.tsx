@@ -313,7 +313,7 @@ export default function ArticleEditor({
           <span className="n-label mb-0!" id="article-body-label">
             Contenu
           </span>
-          <div className="n-seg" role="group" aria-label="Mode d’édition">
+          <fieldset className="n-seg min-w-0" aria-label="Mode d’édition">
             <button
               type="button"
               className="n-seg-btn min-h-9! px-4!"
@@ -330,7 +330,7 @@ export default function ArticleEditor({
             >
               Aperçu
             </button>
-          </div>
+          </fieldset>
         </div>
 
         {mode === "write" ? (
@@ -382,9 +382,9 @@ export default function ArticleEditor({
         </p>
       )}
       {notice && (
-        <p role="status" className="m-0 text-sm text-(--n-up)">
+        <output className="block m-0 text-sm text-(--n-up)">
           {notice}
-        </p>
+        </output>
       )}
 
       <div className="flex flex-wrap items-center gap-2.5 pt-1">

@@ -13,6 +13,10 @@ from sqlmodel import Field, SQLModel
 ARTICLE_DRAFT = "draft"
 ARTICLE_PUBLISHED = "published"
 
+# Foreign keys shared by the tables below.
+USER_FK = "user.id"
+ARTICLE_FK = "blog_article.id"
+
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
@@ -33,7 +37,7 @@ class BlogArticle(SQLModel, table=True):
     body: str = Field(sa_column=Column(Text, nullable=False))  # Markdown
     category: str = Field(max_length=40, nullable=False, index=True)
     status: str = Field(default=ARTICLE_DRAFT, max_length=10, nullable=False, index=True)
-    author_id: int = Field(foreign_key="user.id", index=True, nullable=False)
+    author_id: int = Field(foreign_key=USER_FK, index=True, nullable=False)
     read_minutes: int = Field(default=1, nullable=False)
     created_at: datetime = Field(default_factory=_utcnow, sa_column=_timestamp())
     updated_at: datetime = Field(default_factory=_utcnow, sa_column=_timestamp())
@@ -49,8 +53,8 @@ class BlogComment(SQLModel, table=True):
     __tablename__ = "blog_comment"
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    article_id: int = Field(foreign_key="blog_article.id", index=True, nullable=False)
-    user_id: int = Field(foreign_key="user.id", index=True, nullable=False)
+    article_id: int = Field(foreign_key=ARTICLE_FK, index=True, nullable=False)
+    user_id: int = Field(foreign_key=USER_FK, index=True, nullable=False)
     body: str = Field(max_length=2000, nullable=False)
     created_at: datetime = Field(default_factory=_utcnow, sa_column=_timestamp())
 
@@ -60,8 +64,8 @@ class BlogLike(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("user_id", "article_id", name="uq_blog_like"),)
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    article_id: int = Field(foreign_key="blog_article.id", index=True, nullable=False)
-    user_id: int = Field(foreign_key="user.id", index=True, nullable=False)
+    article_id: int = Field(foreign_key=ARTICLE_FK, index=True, nullable=False)
+    user_id: int = Field(foreign_key=USER_FK, index=True, nullable=False)
     created_at: datetime = Field(default_factory=_utcnow, sa_column=_timestamp())
 
 
@@ -70,6 +74,6 @@ class BlogFavorite(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("user_id", "article_id", name="uq_blog_favorite"),)
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    article_id: int = Field(foreign_key="blog_article.id", index=True, nullable=False)
-    user_id: int = Field(foreign_key="user.id", index=True, nullable=False)
+    article_id: int = Field(foreign_key=ARTICLE_FK, index=True, nullable=False)
+    user_id: int = Field(foreign_key=USER_FK, index=True, nullable=False)
     created_at: datetime = Field(default_factory=_utcnow, sa_column=_timestamp())

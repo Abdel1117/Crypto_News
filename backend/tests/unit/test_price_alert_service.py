@@ -1,5 +1,6 @@
 import asyncio
 from decimal import Decimal
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -140,32 +141,37 @@ class TestCreate:
 
     async def test_refuses_an_unconfirmed_address(self, service, session, market):
         unconfirmed = await make_user(session, "new@example.com", verified=False)
+        payload = request()
         with pytest.raises(HTTPException) as exc:
-            await service.create(unconfirmed, request())
+            await service.create(unconfirmed, payload)
         assert exc.value.status_code == 403
         assert market.coin_calls == 0
 
     async def test_explains_when_alerts_cant_be_delivered(self, session, market, user):
         service = PriceAlertService(SQLPriceAlertRepository(session), market, None)
+        payload = request()
         with pytest.raises(HTTPException) as exc:
-            await service.create(user, request())
+            await service.create(user, payload)
         assert exc.value.status_code == 503
 
     async def test_refuses_an_unknown_coin(self, service, user):
+        payload = request(coin="not-a-coin")
         with pytest.raises(HTTPException) as exc:
-            await service.create(user, request(coin="not-a-coin"))
+            await service.create(user, payload)
         assert exc.value.status_code == 404
 
     async def test_says_so_when_the_market_is_down(self, service, market, user):
         market.fail = True
+        payload = request()
         with pytest.raises(HTTPException) as exc:
-            await service.create(user, request())
+            await service.create(user, payload)
         assert exc.value.status_code == 503
 
     async def test_refuses_a_coin_without_a_price(self, service, market, user):
         set_price(market, None)
+        payload = request()
         with pytest.raises(HTTPException) as exc:
-            await service.create(user, request())
+            await service.create(user, payload)
         assert exc.value.status_code == 503
 
     @pytest.mark.parametrize(
@@ -174,8 +180,9 @@ class TestCreate:
     )
     async def test_refuses_a_threshold_already_reached(self, service, session, user, threshold, direction):
         # The fake price is 60000.
+        payload = request(threshold, direction)
         with pytest.raises(HTTPException) as exc:
-            await service.create(user, request(threshold, direction))
+            await service.create(user, payload)
         assert exc.value.status_code == 409
         assert "60" in exc.value.detail
         assert await SQLPriceAlertRepository(session).count_for_user(user.id) == 0
@@ -183,13 +190,15 @@ class TestCreate:
     async def test_checks_the_threshold_in_the_alerts_currency(self, service, user):
         # 62000 is above the EUR price (60000) but below the USD one (65000).
         await service.create(user, request("62000", "above", currency="eur"))
+        in_dollars = request("62000", "above", currency="usd")
         with pytest.raises(HTTPException):
-            await service.create(user, request("62000", "above", currency="usd"))
+            await service.create(user, in_dollars)
 
     async def test_refuses_the_same_alert_twice(self, service, session, user):
         await service.create(user, request())
+        duplicate = request("50000.00")
         with pytest.raises(HTTPException) as exc:
-            await service.create(user, request("50000.00"))
+            await service.create(user, duplicate)
         assert exc.value.status_code == 409
         assert "déjà" in exc.value.detail
 
@@ -200,16 +209,18 @@ class TestCreate:
     async def test_caps_alerts_per_account_before_any_market_call(self, service, session, market, user):
         for i in range(MAX_ALERTS_PER_USER):
             await stored_alert(session, user, threshold=Decimal(1000 + i))
+        payload = request()
         with pytest.raises(HTTPException) as exc:
-            await service.create(user, request())
+            await service.create(user, payload)
         assert exc.value.status_code == 409
         assert market.coin_calls == 0
 
     async def test_alerts_that_fired_still_count_towards_the_cap(self, service, session, user):
         for i in range(MAX_ALERTS_PER_USER):
             await stored_alert(session, user, threshold=Decimal(1000 + i), is_active=False)
+        payload = request()
         with pytest.raises(HTTPException) as exc:
-            await service.create(user, request())
+            await service.create(user, payload)
         assert exc.value.status_code == 409
 
 
@@ -287,11 +298,12 @@ class TestManage:
     async def test_cant_touch_someone_elses_alert(self, service, session, user, action):
         other = await make_user(session, "other@example.com")
         alert = await stored_alert(session, other)
+        if action == "pause":
+            attempt = partial(service.set_active, user, alert.id, False)
+        else:
+            attempt = partial(service.delete, user, alert.id)
         with pytest.raises(HTTPException) as exc:
-            if action == "pause":
-                await service.set_active(user, alert.id, False)
-            else:
-                await service.delete(user, alert.id)
+            await attempt()
         assert exc.value.status_code == 404
         assert (await reload(session, alert)).is_active is True
 
@@ -327,8 +339,9 @@ class TestUnsubscribe:
 
     @pytest.mark.parametrize("make_token", [lambda: "garbage", lambda: create_email_token(1, PURPOSE_CONFIRM_EMAIL)])
     async def test_refuses_anything_but_its_own_link(self, service, make_token):
+        token = make_token()
         with pytest.raises(HTTPException) as exc:
-            await service.unsubscribe(make_token())
+            await service.unsubscribe(token)
         assert exc.value.status_code == 400
 
 

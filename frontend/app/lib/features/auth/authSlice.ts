@@ -4,7 +4,7 @@ import { refreshSession } from "./authThunks";
 /** What the account may do beyond reading (the API checks it again). */
 export type Role = "user" | "editor" | "admin";
 
-const ROLES: readonly Role[] = ["user", "editor", "admin"];
+const ROLES: ReadonlySet<string> = new Set<Role>(["user", "editor", "admin"]);
 
 type AuthUser = {
   id: string;
@@ -42,7 +42,7 @@ function decodeJwtPayload(
 
 /** Tokens issued before roles existed carry none: plain user. */
 function toRole(value: unknown): Role {
-  return ROLES.includes(value as Role) ? (value as Role) : "user";
+  return typeof value === "string" && ROLES.has(value) ? (value as Role) : "user";
 }
 
 // Access token lives only in memory (Redux state) — never persisted, so it
