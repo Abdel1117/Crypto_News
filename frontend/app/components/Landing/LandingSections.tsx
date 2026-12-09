@@ -16,8 +16,7 @@ import {
 
 const CONTACT_EMAIL = "abdel.pp@gmail.com";
 const GITHUB_URL = "https://github.com/Abdel1117";
-// TODO: remplacer par l'URL du profil LinkedIn.
-const LINKEDIN_URL = "https://www.linkedin.com/";
+const LINKEDIN_URL = "https://www.linkedin.com/in/abderahmane-adjali-bb2972212/";
 
 const PARTNERS = [
   partner01,
