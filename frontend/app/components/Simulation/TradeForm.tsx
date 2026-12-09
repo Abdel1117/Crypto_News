@@ -9,6 +9,7 @@ import { formatFiatPrice } from "@/app/utils/Format/FrFormat/FrFormat";
 import CoinPicker from "./CoinPicker";
 import { OrderReason, OrderSummary, SideToggle, type OrderSide, type SummaryRow } from "./OrderParts";
 import { formatQuantity, signedFiat, trendColor } from "./usePortfolio";
+import { maxAmountText, nextAmountText, QUANTITY_DECIMALS } from "./amountInput";
 
 interface TradeFormProps {
   coins: CryptoMarketData[];
@@ -41,6 +42,8 @@ interface TradeView {
   selectedCoin: CryptoMarketData | undefined;
   holding: Holding | undefined;
   numAmount: number;
+  /** What the order sends: the typed quantity, or the whole holding (see deriveTrade). */
+  orderAmount: number;
   total: number;
   estimatedPnl: number;
   invalid: boolean;
@@ -94,6 +97,9 @@ function deriveTrade(t: TradeInput): TradeView {
   const isSell = t.tradeType === "sell";
   const overBalance = !isSell && total > t.balance;
   const overHolding = isSell && (!holding || numAmount > holding.amount);
+  // "Max" rounds the holding down to the field's decimals: selling that much
+  // sells all of it, so no unsellable remainder is left behind.
+  const sellsAll = isSell && holding !== undefined && Math.abs(numAmount - holding.amount) < 1e-12;
 
   return {
     availableCoins: isSell ? sellableCoins : t.coins,
@@ -101,6 +107,7 @@ function deriveTrade(t: TradeInput): TradeView {
     selectedCoin,
     holding,
     numAmount,
+    orderAmount: sellsAll && holding ? holding.amount : numAmount,
     total,
     estimatedPnl: estimatePnl(t.tradeType, selectedCoin, holding, t.multiplier, numAmount),
     invalid: numAmount > 0 && (overBalance || overHolding),
@@ -118,8 +125,9 @@ function deriveTrade(t: TradeInput): TradeView {
   };
 }
 
-function submitLabel(tradeType: TradeType, coin: CryptoMarketData | undefined, numAmount: number): string {
-  if (tradeType === "sell" && coin && numAmount > 0) {
+function submitLabel(view: TradeView, tradeType: TradeType): string {
+  const { selectedCoin: coin, numAmount } = view;
+  if (tradeType === "sell" && coin && numAmount > 0 && !view.invalid) {
     return `Vendre ${formatQuantity(numAmount)} ${coin.symbol.toUpperCase()}`;
   }
   const verb = tradeType === "buy" ? "Acheter" : "Vendre";
@@ -140,20 +148,24 @@ function pickerHint(
   return price;
 }
 
+/** An order above the balance or the holding can't be sent: no estimate for it. */
+const NO_ESTIMATE = "—";
+
 function summaryRows(tradeType: TradeType, view: TradeView, balance: number, currency: Currency): SummaryRow[] {
   const money = (v: number) => formatFiatPrice(v, currency);
+  const total = view.invalid ? NO_ESTIMATE : money(view.total);
   if (tradeType === "buy") {
     return [
       { label: "Solde disponible", value: money(balance) },
-      { label: "Total estimé", value: money(view.total), strong: true },
+      { label: "Total estimé", value: total, strong: true },
     ];
   }
   return [
-    { label: "Total estimé", value: money(view.total), strong: true },
+    { label: "Total estimé", value: total, strong: true },
     {
       label: "PnL réalisé",
-      value: signedFiat(view.estimatedPnl, currency),
-      color: trendColor(view.estimatedPnl),
+      value: view.invalid ? NO_ESTIMATE : signedFiat(view.estimatedPnl, currency),
+      color: view.invalid ? undefined : trendColor(view.estimatedPnl),
     },
   ];
 }
@@ -165,8 +177,8 @@ function maxAmount(
   balance: number,
 ): string | null {
   if (!coin) return null;
-  if (tradeType === "buy") return String(balance / coin.price);
-  return holding ? String(holding.amount) : null;
+  if (tradeType === "buy") return maxAmountText(balance / coin.price, QUANTITY_DECIMALS);
+  return holding ? maxAmountText(holding.amount, QUANTITY_DECIMALS) : null;
 }
 
 /** Switching to "sell" drops a selected coin that isn't held. */
@@ -226,7 +238,7 @@ export default function TradeForm({
     multiplier,
     rateUnavailable,
   });
-  const { selectedCoin, holding, numAmount, reason } = view;
+  const { selectedCoin, holding, reason } = view;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -238,7 +250,7 @@ export default function TradeForm({
         coinSymbol: selectedCoin.symbol,
         coinImage: selectedCoin.image,
         type: tradeType,
-        amount: numAmount,
+        amount: view.orderAmount,
         price: selectedCoin.price,
         currency,
         usdPerEur,
@@ -284,7 +296,7 @@ export default function TradeForm({
             inputMode="decimal"
             autoComplete="off"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => setAmount(nextAmountText(amount, e.target.value, QUANTITY_DECIMALS))}
             placeholder="0,00"
             className="n-text-input n-tnum pr-16!"
             aria-invalid={view.invalid}
@@ -308,7 +320,7 @@ export default function TradeForm({
         disabled={!view.canTrade}
         className="n-btn n-btn-primary w-full min-h-12 lg:min-h-[42px] max-lg:text-[15px]!"
       >
-        {submitLabel(tradeType, selectedCoin, numAmount)}
+        {submitLabel(view, tradeType)}
       </button>
 
       <OrderReason id={reasonId} reason={reason} />
