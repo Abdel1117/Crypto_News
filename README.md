@@ -42,7 +42,6 @@ Le projet se compose d'un frontend Next.js et d'une API FastAPI, qui communiquen
 | ✍️ **Rédaction** | Écrire, modifier, publier, dépublier et supprimer les articles, modérer les commentaires (`/redaction`) | Éditeur, Admin |
 | 👥 **Équipe** | Attribuer les rôles lecteur, éditeur ou admin (`/redaction/equipe`) | Admin |
 | 🔔 **Alertes de prix** | E-mail quand une crypto passe sous ou au-dessus d'un seuil, en euros ou en dollars (voir ci-dessous) | Compte |
-| 📰 **Blog** | Aperçus d'articles filtrables par catégorie, contenu statique dans `data.ts` | Public |
 | 🔐 **Authentification** | Inscription et connexion par e-mail ou avec Google | Public |
 | 👤 **Profil** | Consultation des informations du compte, déconnexion | Compte |
 | ⚙️ **Paramètres** | Thème clair ou sombre, devise EUR ou USD, préférences de cookies | Compte |
