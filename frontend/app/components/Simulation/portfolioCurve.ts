@@ -132,6 +132,38 @@ export interface CurveInput {
   prices: Record<string, CurvePoint[]>;
 }
 
+/** Trade prices per coin, EUR → display currency, in time order. */
+function tradePricesByCoin(fills: Fill[], multiplier: number): Map<string, CurvePoint[]> {
+  const byCoin = new Map<string, CurvePoint[]>();
+  for (const f of fills) {
+    const list = byCoin.get(f.coinId) ?? [];
+    list.push({ time: f.time, value: f.price * multiplier });
+    byCoin.set(f.coinId, list);
+  }
+  return byCoin;
+}
+
+/**
+ * The moments the curve needs a point at, in time order: `from`, then every
+ * trade and price sample strictly between `from` and `now`.
+ */
+function curveTimes(
+  fills: Fill[],
+  prices: Record<string, CurvePoint[]>,
+  from: number,
+  now: number,
+): number[] {
+  const times = new Set<number>([from]);
+  const candidates = [
+    ...fills.map((f) => f.time),
+    ...Object.values(prices).flatMap((series) => series.map((p) => p.time)),
+  ];
+  for (const time of candidates) {
+    if (time > from && time < now) times.add(time);
+  }
+  return [...times].sort((a, b) => a - b);
+}
+
 /**
  * The portfolio value over time, rebuilt from the trades and the coins' price
  * history: at each moment, cash + Σ quantity × the coin's price then (see
@@ -148,41 +180,30 @@ export function buildPortfolioCurve({
   prices,
 }: CurveInput): CurvePoint[] {
   const fills = toFills(trades);
+  const tradePrices = tradePricesByCoin(fills, multiplier);
 
-  // Trade prices per coin, EUR → display currency, in time order.
-  const tradePrices = new Map<string, CurvePoint[]>();
-  for (const f of fills) {
-    const list = tradePrices.get(f.coinId) ?? [];
-    list.push({ time: f.time, value: f.price * multiplier });
-    tradePrices.set(f.coinId, list);
-  }
-
-  const inside = (time: number) => time > from && time < now;
-  const times = new Set<number>([from]);
-  for (const f of fills) if (inside(f.time)) times.add(f.time);
-  for (const series of Object.values(prices)) {
-    for (const p of series) if (inside(p.time)) times.add(p.time);
-  }
+  // Cash plus the coins held, at `time`, in the display currency.
+  const valueAt = (cash: number, quantities: Map<string, number>, time: number) => {
+    let value = cash * multiplier;
+    for (const [coinId, quantity] of quantities) {
+      if (quantity <= 0) continue;
+      value += quantity * priceAt(prices[coinId] ?? [], tradePrices.get(coinId) ?? [], time);
+    }
+    return value;
+  };
 
   let cash = initialBalance;
   const quantities = new Map<string, number>();
   let next = 0;
   const points: CurvePoint[] = [];
-  for (const time of [...times].sort((a, b) => a - b)) {
+  for (const time of curveTimes(fills, prices, from, now)) {
+    // Apply every trade made up to this moment.
     for (; next < fills.length && fills[next].time <= time; next++) {
       const f = fills[next];
       cash += f.cash;
       quantities.set(f.coinId, (quantities.get(f.coinId) ?? 0) + f.quantity);
     }
-    let value = cash * multiplier;
-    for (const [coinId, quantity] of quantities) {
-      if (quantity > 0) {
-        value +=
-          quantity *
-          priceAt(prices[coinId] ?? [], tradePrices.get(coinId) ?? [], time);
-      }
-    }
-    points.push({ time, value });
+    points.push({ time, value: valueAt(cash, quantities, time) });
   }
 
   const lastTime = points.at(-1)?.time ?? now;

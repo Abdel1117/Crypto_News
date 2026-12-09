@@ -237,7 +237,7 @@ class BlogService:
         """Personalized: favors the categories the user liked or saved."""
         liked = await self.repo.reacted_article_ids(BlogLike, user.id)
         saved = await self.repo.reacted_article_ids(BlogFavorite, user.id)
-        preferred = await self.repo.categories_of(list({*liked, *saved}))
+        preferred = await self.repo.categories_of([*liked, *saved])
         ids = rank(
             await self._candidates(),
             limit,

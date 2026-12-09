@@ -18,13 +18,15 @@ class TestRequireRoles:
         assert require_editor(user) is user
 
     def test_readers_are_refused(self):
+        reader = user_with("user")
         with pytest.raises(HTTPException) as exc:
-            require_editor(user_with("user"))
+            require_editor(reader)
         assert exc.value.status_code == 403
 
     def test_editors_are_not_admins(self):
+        editor = user_with("editor")
         with pytest.raises(HTTPException) as exc:
-            require_admin(user_with("editor"))
+            require_admin(editor)
         assert exc.value.status_code == 403
         assert require_admin(user_with("admin"))
 

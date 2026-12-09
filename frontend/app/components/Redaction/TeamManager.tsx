@@ -43,9 +43,8 @@ function MemberRow({
         </span>
         <span className="text-[13px] text-(--n-neutral-500) truncate">{member.email}</span>
       </div>
-      <div
-        className="n-seg self-start sm:self-auto"
-        role="group"
+      <fieldset
+        className="n-seg self-start sm:self-auto min-w-0"
         aria-label={`Rôle de ${member.full_name || member.email}`}
       >
         {ROLE_OPTIONS.map((option) => (
@@ -63,7 +62,7 @@ function MemberRow({
             {option.label}
           </button>
         ))}
-      </div>
+      </fieldset>
     </li>
   );
 }
@@ -148,9 +147,9 @@ export default function TeamManager() {
         </p>
       )}
       {notice && (
-        <p role="status" className="m-0 text-sm text-(--n-up)">
+        <output className="block m-0 text-sm text-(--n-up)">
           {notice}
-        </p>
+        </output>
       )}
 
       {members === null && !error && (

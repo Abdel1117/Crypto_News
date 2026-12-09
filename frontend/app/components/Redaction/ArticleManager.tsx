@@ -176,7 +176,7 @@ export default function ArticleManager() {
       </HeaderActions>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="n-seg" role="group" aria-label="Filtrer par statut">
+        <fieldset className="n-seg min-w-0" aria-label="Filtrer par statut">
           {FILTERS.map((f) => (
             <button
               key={f.value}
@@ -188,7 +188,7 @@ export default function ArticleManager() {
               {f.label}
             </button>
           ))}
-        </div>
+        </fieldset>
         {isAdmin && (
           <Link href="/redaction/equipe" className="n-link-arrow lg:hidden">
             <UsersIcon size={15} />

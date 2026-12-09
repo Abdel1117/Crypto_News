@@ -187,7 +187,7 @@ describe("AlertsPanel — unconfirmed address", () => {
       window.dispatchEvent(new Event("focus"));
     });
 
-    expect(fetchMock.mock.calls.length).toBe(before);
+    expect(fetchMock.mock.calls).toHaveLength(before);
   });
 
   it("still lets the user pause or delete, but not turn an alert on", async () => {
