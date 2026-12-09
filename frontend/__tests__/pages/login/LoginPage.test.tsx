@@ -318,7 +318,6 @@ describe("Login page", () => {
     type Auth = { isAuthenticated: boolean; initializing: boolean };
     const setAuth = (auth: Auth) =>
       vi.mocked(useAppSelector).mockImplementation((selector) =>
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         selector({ auth: { ...auth, user: null } } as any),
       );
 

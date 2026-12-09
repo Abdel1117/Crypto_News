@@ -135,7 +135,7 @@ describe("Favorites", () => {
         />
       </AppSearchContext.Provider>,
     );
-    expect(container.querySelectorAll(".n-skeleton").length).toBe(0);
+    expect(container.querySelectorAll(".n-skeleton")).toHaveLength(0);
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 

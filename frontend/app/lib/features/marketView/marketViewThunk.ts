@@ -12,12 +12,5 @@ export const fetchOhlcData = createAsyncThunk(
     currency: string;
     selectedTimeFrame: MarketViewState["selectedTimeFrame"];
     cryptoId: string;
-  }) => {
-    try {
-      const data = await callOhlc(currency, selectedTimeFrame, cryptoId);
-      return data;
-    } catch (e) {
-      return e;
-    }
-  }
+  }) => callOhlc(currency, selectedTimeFrame, cryptoId)
 );

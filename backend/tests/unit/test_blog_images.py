@@ -94,8 +94,9 @@ class TestEncode:
         assert str(error.value) == images.NOT_AN_IMAGE
 
     def test_giant_images_are_refused_before_decoding(self):
+        giant = picture("PNG", size=(8000, 7000), mode="1")
         with pytest.raises(ImageRejected) as error:
-            encode(picture("PNG", size=(8000, 7000), mode="1"))
+            encode(giant)
         assert str(error.value) == images.TOO_MANY_PIXELS
 
 

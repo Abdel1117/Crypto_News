@@ -14,7 +14,6 @@ import SimulationPage from "../../../app/(app)/simulation/page";
 
 function withAuth(auth: { isAuthenticated: boolean; initializing: boolean }) {
   vi.mocked(useAppSelector).mockImplementation((selector) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selector({ auth } as any),
   );
 }

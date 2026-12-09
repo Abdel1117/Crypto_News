@@ -99,7 +99,7 @@ function jsonLd(article: ArticleDetail): string {
   return JSON.stringify(data).replaceAll("<", String.raw`\u003c`);
 }
 
-export default async function ArticlePage({ params }: Props) {
+export default async function ArticlePage({ params }: Readonly<Props>) {
   const article = await loadArticle((await params).slug);
   if (!article) notFound();
 

@@ -14,7 +14,6 @@ type User = { id: string; email: string; fullName: string | null } | null;
 
 function setUser(user: User, isAuthenticated = true) {
   vi.mocked(useAppSelector).mockImplementation((selector) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selector({ auth: { user, isAuthenticated, initializing: false } } as any),
   );
 }
