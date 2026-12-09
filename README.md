@@ -213,6 +213,7 @@ Crypto_News/
 ├── nginx/
 │   ├── nginx.conf               # Production
 │   └── nginx.local.conf         # Développement
+├── backup/                      # Sauvegarde et restauration de la base et des images
 ├── .circleci/                   # Pipeline CI/CD (config.yml, jobs/, env/)
 ├── docker-compose-dev.yml
 ├── docker-compose-prod.yml
@@ -317,6 +318,8 @@ Au démarrage, le backend applique les migrations puis crée les tables manquant
 | `SMTP_RECIPIENT` | `.env` | Facultative. Destinataire de `POST /contact/send`, une route que l'interface n'appelle pas pour l'instant. |
 | `APP_PUBLIC_URL` | `.env` | Facultative. URL du site dans les liens des e-mails : la première valeur de `CORS_ORIGINS` par défaut. |
 | `PRICE_ALERT_INTERVAL` | `.env` | Facultative. Secondes entre deux vérifications des alertes : 600 par défaut, 0 pour désactiver. Chaque vérification coûte un appel CoinGecko par tranche de 250 cryptos suivies, soit environ 4 300 appels par mois à 600 s, sur les 10 000 du plan Demo. |
+| `BACKUP_DIR` | `.env` | Facultative, production. Dossier des sauvegardes sur le serveur : `/var/backups/crypto-explorer` par défaut (voir [Sauvegardes](#sauvegardes)). |
+| `BACKUP_KEEP_DAYS` | `.env` | Facultative, production. Nombre de jours de conservation des sauvegardes : 14 par défaut. |
 | `SIM_SNAPSHOT_INTERVAL` | `.env` | Facultative. Secondes entre deux enregistrements de la valeur des portefeuilles : 3600 par défaut, 0 pour désactiver. |
 | `NEXT_PUBLIC_API_BACK_END` | `frontend/.env` | URL de l'API vue par le navigateur. |
 | `API_INTERNAL_URL` | `docker-compose-*.yml` | URL de l'API vue par le serveur Next (pages du blog), déjà réglée sur `http://backend:${PORT_BACK}`. Sans Docker, `NEXT_PUBLIC_API_BACK_END` sert de valeur par défaut. |
@@ -496,6 +499,34 @@ Pour nommer le premier admin du blog :
 ```bash
 docker compose -f docker-compose-prod.yml exec backend python -m app.scripts.set_role vous@exemple.com admin
 ```
+
+### Sauvegardes
+
+Le service `db-backup` sauvegarde la base et les images du blog à son démarrage, puis toutes les 24 heures. Il démarre avec les autres services : il n'y a rien à lancer.
+
+- **Emplacement :** `/var/backups/crypto-explorer` sur le serveur (`BACKUP_DIR`), hors du dossier du projet : supprimer ou recloner le projet ne les efface pas.
+- **Fichiers :** `db-<date>.dump` (base, format de `pg_dump`) et `media-<date>.tar.gz` (images du blog), datés en UTC, par exemple `db-20261209-030000.dump`. Ils contiennent les e-mails et les mots de passe hachés des comptes : seul root peut les lire.
+- **Conservation :** 14 jours (`BACKUP_KEEP_DAYS`). Les anciennes sauvegardes ne sont supprimées qu'après une sauvegarde réussie : si les sauvegardes échouent, les précédentes restent.
+- **Contrôle :** chaque dump est relu avant d'être gardé. `docker compose -f docker-compose-prod.yml ps` affiche `db-backup` en `unhealthy` quand la dernière sauvegarde réussie a plus de 26 heures, et `docker compose -f docker-compose-prod.yml logs db-backup` montre chaque passage.
+
+> Ces sauvegardes restent sur le serveur : elles protègent d'une erreur (suppression, migration ratée, `docker compose down -v`), pas de la perte du serveur. Pour cela, il faut aussi en garder une copie ailleurs.
+
+Lister les sauvegardes, ou en faire une tout de suite (par exemple avant une opération risquée) :
+
+```bash
+docker compose -f docker-compose-prod.yml exec db-backup ls -lh /backups
+docker compose -f docker-compose-prod.yml exec db-backup sh /scripts/backup.sh
+```
+
+Restaurer, depuis le dossier du projet sur le serveur :
+
+```bash
+docker compose -f docker-compose-prod.yml stop backend
+docker compose -f docker-compose-prod.yml run --rm db-restore db-20261209-030000.dump media-20261209-030000.tar.gz
+docker compose -f docker-compose-prod.yml start backend
+```
+
+La restauration remplace les données actuelles : tout ce qui a été écrit depuis la sauvegarde est perdu. Le fichier d'images est facultatif. La restauration vérifie les deux fichiers avant de commencer, refuse de démarrer tant que le backend est connecté à la base, et s'exécute en une seule transaction : en cas d'erreur, la base reste telle qu'elle était. Au redémarrage, le backend applique les migrations plus récentes que la sauvegarde.
 
 ---
 
