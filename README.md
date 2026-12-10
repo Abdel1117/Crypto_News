@@ -42,6 +42,7 @@ Le projet se compose d'un frontend Next.js et d'une API FastAPI, qui communiquen
 | ✍️ **Rédaction** | Écrire, modifier, publier, dépublier et supprimer les articles, modérer les commentaires (`/redaction`) | Éditeur, Admin |
 | 👥 **Équipe** | Attribuer les rôles lecteur, éditeur ou admin (`/redaction/equipe`) | Admin |
 | 🔔 **Alertes de prix** | E-mail quand une crypto passe sous ou au-dessus d'un seuil, en euros ou en dollars (voir ci-dessous) | Compte |
+| ⏰ **Envois programmés** | Le cours d'une crypto par e-mail, chaque jour ou chaque semaine, à l'heure choisie (voir ci-dessous) | Compte |
 | 🔐 **Authentification** | Inscription et connexion par e-mail ou avec Google | Public |
 | 👤 **Profil** | Consultation des informations du compte, déconnexion | Compte |
 | ⚙️ **Paramètres** | Thème clair ou sombre, devise EUR ou USD, préférences de cookies | Compte |
@@ -86,6 +87,16 @@ La page `/alertes` permet de créer jusqu'à 20 alertes par compte, sur n'import
 - **Fréquence :** les prix sont vérifiés toutes les 10 minutes par défaut (`PRICE_ALERT_INTERVAL`). Un mouvement qui commence et finit entre deux vérifications passe inaperçu.
 - **Désinscription :** chaque e-mail contient un lien qui désactive toutes les alertes du compte, sans connexion.
 
+### Envois programmés
+
+La même page `/alertes` permet de recevoir le cours d'une crypto par e-mail, par exemple « le cours du BTC tous les jours à 10:00 » ou « chaque lundi à 08:30 ». L'e-mail donne la valeur, rien de plus.
+
+- **Heure locale :** l'heure est celle du fuseau horaire du navigateur au moment de la création, affiché à côté de chaque envoi. Elle suit les changements d'heure : 10:00 à Paris reste 10:00 en hiver comme en été.
+- **Limite :** 3 envois par compte, en pause compris, avec la même adresse confirmée que les alertes.
+- **Un seul e-mail :** les envois d'un compte prévus à la même heure partent dans un seul e-mail.
+- **Retard :** les envois dus sont cherchés chaque minute (`PRICE_SCHEDULE_INTERVAL`). Un envoi en retard de plus d'une heure, par exemple après un arrêt du serveur, est sauté jusqu'à la prochaine échéance.
+- **Désinscription :** chaque e-mail contient un lien vers `/desabonnement/envois` qui met en pause tous les envois du compte, sans toucher aux alertes.
+
 ---
 
 ## 🏗️ Architecture
@@ -126,6 +137,7 @@ En local, le navigateur appelle directement l'API sur le port 4000.
 - **Couches :** les `controllers` exposent les routes, les `services` portent la logique métier, les `repositories` accèdent à la base et les `clients` aux services externes.
 - **Marché :** les réponses de CoinGecko sont gardées 30 s en mémoire. Tant qu'un client est connecté au WebSocket, l'API diffuse le top 20 toutes les 30 s.
 - **Simulation :** seuls les ordres sont stockés. Les liquidités, les positions et les impôts sont recalculés à partir d'eux, avec des montants décimaux exacts. Une tâche de fond enregistre chaque heure la valeur du jour de chaque portefeuille.
+- **Envois programmés :** chaque envoi garde son heure locale et son fuseau horaire ; le prochain envoi est calculé en UTC à la création, à la réactivation et après chaque envoi. Une tâche de fond cherche chaque minute les envois dus et n'appelle CoinGecko que s'il y en a. Un envoi est réservé avant que l'e-mail parte, donc jamais envoyé deux fois ; si l'e-mail échoue, il est retenté à la minute suivante, dans la limite d'une heure de retard.
 - **Alertes :** une tâche de fond interroge CoinGecko sans cache, en un seul appel pour toutes les alertes actives, et aucun appel s'il n'y en a pas. Si CoinGecko est indisponible, la vérification est reportée : aucune alerte ne se déclenche sur un ancien prix. Si l'envoi d'un e-mail échoue, l'alerte est réessayée à la vérification suivante.
 
 ---
@@ -265,7 +277,7 @@ CORS_ORIGINS=http://localhost:3000,http://localhost
 API_KEY_COINGECKO=
 GOOGLE_CLIENT_ID=
 
-# Facultatifs : sans SMTP_HOST ni SMTP_USER, les alertes de prix sont indisponibles.
+# Facultatifs : sans SMTP_HOST ni SMTP_USER, les alertes de prix et les envois programmés sont indisponibles.
 SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
@@ -312,11 +324,12 @@ Au démarrage, le backend applique les migrations puis crée les tables manquant
 | `API_KEY_COINGECKO` | `.env` | Facultative. Clé CoinGecko du plan Demo. Sans clé, l'API utilise le quota public, plus bas. |
 | `GOOGLE_CLIENT_ID` | `.env` | Facultative. Identifiant OAuth Google. Sans lui, la connexion Google est indisponible. |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | `frontend/.env` | Facultative. Même valeur que `GOOGLE_CLIENT_ID`. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `.env` | Facultatives. Serveur d'envoi des e-mails, connexion en STARTTLS. Sans `SMTP_HOST` ni `SMTP_USER`, les alertes de prix sont indisponibles. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `.env` | Facultatives. Serveur d'envoi des e-mails, connexion en STARTTLS. Sans `SMTP_HOST` ni `SMTP_USER`, les alertes de prix et les envois programmés sont indisponibles. |
 | `SMTP_FROM` | `.env` | Facultative. Expéditeur affiché, par exemple `Crypto-Explorer <alertes@crypto-explorer.fr>` : `SMTP_USER` par défaut. |
 | `SMTP_RECIPIENT` | `.env` | Facultative. Destinataire de `POST /contact/send`, une route que l'interface n'appelle pas pour l'instant. |
 | `APP_PUBLIC_URL` | `.env` | Facultative. URL du site dans les liens des e-mails : la première valeur de `CORS_ORIGINS` par défaut. |
 | `PRICE_ALERT_INTERVAL` | `.env` | Facultative. Secondes entre deux vérifications des alertes : 600 par défaut, 0 pour désactiver. Chaque vérification coûte un appel CoinGecko par tranche de 250 cryptos suivies, soit environ 4 300 appels par mois à 600 s, sur les 10 000 du plan Demo. |
+| `PRICE_SCHEDULE_INTERVAL` | `.env` | Facultative. Secondes entre deux recherches des envois programmés dus : 60 par défaut, 0 pour désactiver. CoinGecko n'est appelé que lorsqu'un envoi est dû, un appel pour tous les envois de la minute. |
 | `BACKUP_DIR` | `.env` | Facultative, production. Dossier des sauvegardes sur le serveur : `/var/backups/crypto-explorer` par défaut (voir [Sauvegardes](#sauvegardes)). |
 | `BACKUP_KEEP_DAYS` | `.env` | Facultative, production. Nombre de jours de conservation des sauvegardes : 14 par défaut. |
 | `SIM_SNAPSHOT_INTERVAL` | `.env` | Facultative. Secondes entre deux enregistrements de la valeur des portefeuilles : 3600 par défaut, 0 pour désactiver. |
@@ -361,6 +374,8 @@ La documentation complète est générée par Swagger sur http://localhost:4000/
 | `/auth` | `GET /me`, `POST /email-verification` | Connecté |
 | `/alerts` | `GET` et `POST` sur le préfixe, `PATCH/DELETE /{id}` | Connecté |
 | `/alerts` | `POST /unsubscribe` (avec le jeton du lien reçu par e-mail) | Public |
+| `/price-schedules` | `GET` et `POST` sur le préfixe, `PATCH/DELETE /{id}` | Connecté |
+| `/price-schedules` | `POST /unsubscribe` (avec le jeton du lien reçu par e-mail) | Public |
 | `/markets` | `GET` sur le préfixe, `GET /markets_view`, `/get_ohlc`, `/get_top_winners_losers`, `/coin`, `/exchange-rate` | Public |
 | `/markets` | WebSocket `/ws` | Public |
 | `/symbols` | `GET` sur le préfixe, `GET /search` | Public |

@@ -48,7 +48,7 @@ describe("appNav", () => {
   });
 
   it("derives the top bar title from the path", () => {
-    expect(pageTitle("/alertes")).toBe("Alertes de prix");
+    expect(pageTitle("/alertes")).toBe("Alertes et envois programmés");
     expect(pageTitle("/dashboard")).toBe("Dashboard");
     expect(pageTitle("/settings")).toBe("Paramètres");
     expect(pageTitle("/simulation/abc")).toBe("Portefeuille virtuel");

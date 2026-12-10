@@ -75,6 +75,7 @@ class TestList:
             email="t@example.com",
             email_verified=True,
             alerts_available=True,
+            email_enabled=True,
             max_alerts=20,
             check_interval_seconds=600,
         )

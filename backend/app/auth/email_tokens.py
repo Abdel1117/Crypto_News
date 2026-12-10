@@ -1,4 +1,4 @@
-"""Signed links sent by email: confirm an address, turn the alerts off.
+"""Signed links sent by email: confirm an address, turn alerts or scheduled emails off.
 
 Each token allows one action and can never open a session. Its purpose is the
 "aud" claim, and JWTTokenService.verify_token refuses any token with an audience.
@@ -14,11 +14,13 @@ from app.core.jwt_config import JWT_ALGORITHM, JWT_SECRET_KEY
 
 PURPOSE_CONFIRM_EMAIL = "confirm-email"
 PURPOSE_STOP_ALERTS = "stop-alerts"
+PURPOSE_STOP_SCHEDULES = "stop-price-schedules"
 
 _LIFETIMES = {
     PURPOSE_CONFIRM_EMAIL: timedelta(hours=24),
     # An unsubscribe link has to keep working in an old email.
     PURPOSE_STOP_ALERTS: timedelta(days=365),
+    PURPOSE_STOP_SCHEDULES: timedelta(days=365),
 }
 
 

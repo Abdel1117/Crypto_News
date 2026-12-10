@@ -12,7 +12,7 @@ import { metadata as alerts } from "../../app/(app)/alertes/page";
 
 describe("App route titles", () => {
   it("gives every app page its own tab title", () => {
-    expect(alerts.title).toBe("Alertes de prix");
+    expect(alerts.title).toBe("Alertes et envois programmés");
     expect(dashboard.title).toBe("Dashboard");
     expect(simulation.title).toBe("Portefeuille virtuel");
     expect(heatmap.title).toBe("Heatmap du marché");
