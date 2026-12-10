@@ -71,6 +71,12 @@ export default function PolitiqueConfidentialitePage() {
               atteint ;
             </li>
             <li>
+              <strong>Envois programmés</strong> : les envois que vous
+              programmez (crypto, devise, jour, heure et fuseau horaire de votre
+              navigateur), pour vous envoyer le cours par e-mail au moment
+              choisi ;
+            </li>
+            <li>
               <strong>Formulaire de contact</strong> : nom, e-mail et message,
               transmis par e-mail à l&apos;éditeur pour traiter votre demande ;
             </li>
@@ -151,6 +157,11 @@ export default function PolitiqueConfidentialitePage() {
               Alertes de prix : conservées jusqu&apos;à ce que vous les
               supprimiez ou que votre compte soit supprimé. Chaque e-mail
               d&apos;alerte contient un lien pour désactiver toutes vos alertes ;
+            </li>
+            <li>
+              Envois programmés : conservés jusqu&apos;à ce que vous les
+              supprimiez ou que votre compte soit supprimé. Chaque e-mail
+              contient un lien pour arrêter tous vos envois ;
             </li>
             <li>
               Cookies d&apos;authentification : durée de la session, selon la

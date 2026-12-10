@@ -70,8 +70,8 @@ const PAGES: Record<string, PageConfig> = {
     currency: true,
   },
   "/heatmap": { title: "Heatmap du marché", currency: true },
-  // No currency switch: each alert has its own currency.
-  "/alertes": { title: "Alertes de prix" },
+  // No currency switch: each alert and each scheduled email has its own currency.
+  "/alertes": { title: "Alertes et envois programmés" },
   "/profil": { title: "Profil" },
   // Before "/redaction": the first matching prefix wins.
   "/redaction/equipe": { title: "Équipe" },

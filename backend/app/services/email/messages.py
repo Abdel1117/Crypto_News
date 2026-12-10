@@ -6,13 +6,22 @@ outside input.
 
 import html
 from decimal import Decimal
+from typing import NamedTuple
 
-from app.auth.email_tokens import PURPOSE_CONFIRM_EMAIL, PURPOSE_STOP_ALERTS, create_email_token
+from app.auth.email_tokens import (
+    PURPOSE_CONFIRM_EMAIL,
+    PURPOSE_STOP_ALERTS,
+    PURPOSE_STOP_SCHEDULES,
+    create_email_token,
+)
 from app.core.config import settings
 from app.services.email.email_sender import EmailMessage, single_line
 
 NBSP = " "
 CURRENCY_SYMBOLS = {"eur": "€", "usd": "$"}
+MARKET_NOTICE = (
+    "Prix fourni par CoinGecko, à titre d'information : ceci n'est pas un conseil en investissement."
+)
 
 
 def format_price(value: Decimal, currency: str) -> str:
@@ -86,13 +95,12 @@ def price_alert_email(
 
     manage = _link("/alertes")
     stop = _link("/desabonnement", create_email_token(user_id, PURPOSE_STOP_ALERTS))
-    notice = "Prix fourni par CoinGecko, à titre d'information : ceci n'est pas un conseil en investissement."
 
     body = f"""\
 <p style="line-height: 1.6;">{html.escape(name)} ({html.escape(symbol)}) vaut <strong>{price_text}</strong>.</p>
 <p style="line-height: 1.6;">Cette alerte est maintenant désactivée. Tu peux la réactiver depuis {_anchor(manage, "tes alertes")}.</p>"""
     footer = (
-        f"{notice} Tu reçois cet e-mail car tu as créé cette alerte sur Crypto-Explorer. "
+        f"{MARKET_NOTICE} Tu reçois cet e-mail car tu as créé cette alerte sur Crypto-Explorer. "
         f"{_anchor(stop, 'Désactiver toutes mes alertes')}"
     )
     return EmailMessage(
@@ -103,8 +111,54 @@ def price_alert_email(
             f"{title}\n\n"
             f"{name} ({symbol}) vaut {price_text}.\n"
             f"Cette alerte est maintenant désactivée. Tu peux la réactiver ici : {manage}\n\n"
-            f"{notice}\n"
+            f"{MARKET_NOTICE}\n"
             f"Désactiver toutes mes alertes : {stop}\n"
+        ),
+        headers={"List-Unsubscribe": f"<{stop}>"},
+    )
+
+
+class PriceLine(NamedTuple):
+    """One coin's price in a scheduled email."""
+
+    symbol: str
+    name: str
+    price: Decimal
+    currency: str
+
+
+def price_schedule_email(to: str, user_id: int, lines: list[PriceLine]) -> EmailMessage:
+    """The prices of the schedules due for one user at once, in one email."""
+    if len(lines) == 1:
+        title = f"{lines[0].symbol}{NBSP}: {format_price(lines[0].price, lines[0].currency)}"
+    else:
+        title = f"{', '.join(line.symbol for line in lines)}{NBSP}: tes cours"
+
+    manage = _link("/alertes")
+    stop = _link("/desabonnement/envois", create_email_token(user_id, PURPOSE_STOP_SCHEDULES))
+
+    body = "\n".join(
+        f'<p style="line-height: 1.6;">{html.escape(line.name)} ({html.escape(line.symbol)}) vaut '
+        f"<strong>{format_price(line.price, line.currency)}</strong>.</p>"
+        for line in lines
+    )
+    footer = (
+        f"{MARKET_NOTICE} Tu reçois cet e-mail car tu as programmé cet envoi sur Crypto-Explorer. "
+        f"{_anchor(manage, 'Gérer mes envois')} · {_anchor(stop, 'Arrêter tous mes envois')}"
+    )
+    prices_text = "".join(
+        f"{line.name} ({line.symbol}) vaut {format_price(line.price, line.currency)}.\n" for line in lines
+    )
+    return EmailMessage(
+        to=to,
+        subject=single_line(title),
+        html_body=_layout(html.escape(title), body, footer),
+        text_body=(
+            f"{title}\n\n"
+            f"{prices_text}\n"
+            f"Gérer mes envois : {manage}\n\n"
+            f"{MARKET_NOTICE}\n"
+            f"Arrêter tous mes envois : {stop}\n"
         ),
         headers={"List-Unsubscribe": f"<{stop}>"},
     )

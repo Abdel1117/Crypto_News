@@ -41,6 +41,7 @@ function makeOverview(overrides: Partial<AlertsOverview> = {}): AlertsOverview {
     email: "t@example.com",
     email_verified: true,
     alerts_available: true,
+    email_enabled: true,
     max_alerts: 20,
     check_interval_seconds: 600,
     ...overrides,
@@ -208,6 +209,21 @@ describe("AlertsPanel — unconfirmed address", () => {
 });
 
 describe("AlertsPanel — service unavailable", () => {
+  it("still offers to confirm the address when only the alerts are off", async () => {
+    // Scheduled price emails need a confirmed address too, and only need SMTP.
+    stubApi(makeOverview({ alerts_available: false, email_verified: false }));
+    renderPanel();
+    expect(await screen.findByRole("button", { name: /Envoyer le lien/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Créer l’alerte/ })).toBeNull();
+  });
+
+  it("doesn't offer a link no email could carry", async () => {
+    stubApi(makeOverview({ alerts_available: false, email_enabled: false, email_verified: false }));
+    renderPanel();
+    expect((await screen.findByRole("status")).textContent).toMatch(/pas disponibles/);
+    expect(screen.queryByRole("button", { name: /Envoyer le lien/ })).toBeNull();
+  });
+
   it("says so, hides the form and keeps the list", async () => {
     stubApi(makeOverview({ alerts_available: false, items: [makeAlert()] }));
     renderPanel();

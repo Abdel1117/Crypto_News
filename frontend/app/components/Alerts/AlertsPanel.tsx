@@ -32,7 +32,8 @@ function ConfirmEmailNotice({
         Confirme ton adresse e-mail
       </h2>
       <p className="m-0 text-sm leading-relaxed text-(--n-neutral-300)">
-        Les alertes sont envoyées à <strong className="break-words">{email}</strong>.
+        Les alertes et les envois programmés sont envoyés à{" "}
+        <strong className="break-words">{email}</strong>.
         Confirme d’abord que cette adresse est bien la tienne : une seule fois suffit.
       </p>
       {state === "sent" ? (
@@ -80,7 +81,8 @@ export default function AlertsPanel() {
     );
   }
 
-  const { items, email, email_verified, alerts_available, max_alerts, check_interval_seconds } = overview;
+  const { items, email, email_verified, alerts_available, email_enabled, max_alerts, check_interval_seconds } =
+    overview;
   const canTurnOn = alerts_available && email_verified;
 
   return (
@@ -93,7 +95,8 @@ export default function AlertsPanel() {
               existantes sont conservées.
             </output>
           )}
-          {alerts_available && !email_verified && (
+          {/* Shown even when alerts are off: scheduled emails need it too. */}
+          {email_enabled && !email_verified && (
             <ConfirmEmailNotice email={email} onSend={sendConfirmation} />
           )}
           {canTurnOn && (
