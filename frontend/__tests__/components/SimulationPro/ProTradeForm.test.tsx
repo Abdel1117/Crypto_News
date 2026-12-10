@@ -161,3 +161,48 @@ describe("ProTradeForm — sell", () => {
     expect((screen.getByRole("combobox", { name: "Position" }) as HTMLSelectElement).value).toBe("");
   });
 });
+
+describe("ProTradeForm — limits of the amount field", () => {
+  const summaryValue = (label: RegExp | string) => screen.getByText(label).nextElementSibling?.textContent;
+
+  it("ignores what can't be an amount", async () => {
+    renderForm(SOLANA);
+    await screen.findByText(/Prix actuel/);
+
+    fireEvent.change(amountInput(), { target: { value: "abc" } });
+    expect((amountInput() as HTMLInputElement).value).toBe("");
+
+    fireEvent.change(amountInput(), { target: { value: "99999999999999999999999999999999999999" } });
+    expect((amountInput() as HTMLInputElement).value).toBe("");
+
+    // Money: cents at most.
+    fireEvent.change(amountInput(), { target: { value: "10,25" } });
+    fireEvent.change(amountInput(), { target: { value: "10,255" } });
+    expect((amountInput() as HTMLInputElement).value).toBe("10,25");
+  });
+
+  it("shows no estimate for a purchase above the cash", async () => {
+    renderForm(SOLANA);
+    await screen.findByText(/Prix actuel/);
+
+    fireEvent.change(amountInput(), { target: { value: "999999999999" } });
+
+    expect(summaryValue(/^Frais/)).toBe("—");
+    expect(summaryValue("Quantité estimée")).toBe("—");
+    expect(screen.getByText("Montant supérieur à tes liquidités.")).toBeTruthy();
+  });
+
+  it("shows no estimate for a sale above the position", async () => {
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: "Vendre" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Position" }), { target: { value: "bitcoin" } });
+    await screen.findByText(/détenu/);
+
+    fireEvent.change(amountInput(), { target: { value: "999999999999" } });
+
+    expect(summaryValue(/^Frais/)).toBe("—");
+    expect(summaryValue("Montant net estimé")).toBe("—");
+    expect(summaryValue("PnL estimé")).toBe("—");
+    expect(screen.getByText("Quantité supérieure à ta position.")).toBeTruthy();
+  });
+});

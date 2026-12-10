@@ -22,6 +22,12 @@ import {
   type OrderSide,
   type SummaryRow,
 } from "@/app/components/Simulation/OrderParts";
+import {
+  maxAmountText,
+  MONEY_DECIMALS,
+  nextAmountText,
+  QUANTITY_DECIMALS,
+} from "@/app/components/Simulation/amountInput";
 import { parseDecimalInput, toApiDecimal } from "./format";
 
 export interface CoinChoice {
@@ -133,14 +139,23 @@ function pickPrompt(side: Side, hasPositions: boolean): string {
   return hasPositions ? "Choisis une position à vendre." : "Aucune position à vendre pour le moment.";
 }
 
+/** Buy: money, to the cent. Sell: a quantity of crypto. */
+const amountDecimals = (side: Side) => (side === "buy" ? MONEY_DECIMALS : QUANTITY_DECIMALS);
+
+/** More than the order can use: above the cash (buy) or the held quantity (sell). */
+function exceedsLimit(side: Side, amount: number, cash: number, heldQuantity: number | undefined): boolean {
+  if (side === "buy") return amount > cash;
+  return heldQuantity !== undefined && amount > heldQuantity;
+}
+
 /** Why a valid amount is still more, or less, than this order allows. */
 function amountLimitBlocker(o: BlockerInput): string | null {
   if (o.side === "buy") {
-    if (o.amount > o.cash) return "Montant supérieur à tes liquidités.";
+    if (exceedsLimit(o.side, o.amount, o.cash, o.heldQuantity)) return "Montant supérieur à tes liquidités.";
     if (o.buyGross < MIN_ORDER) return `Montant trop petit : minimum ${formatFiatPrice(MIN_ORDER, o.currency)}.`;
     return null;
   }
-  if (o.heldQuantity !== undefined && o.amount > o.heldQuantity) return "Quantité supérieure à ta position.";
+  if (exceedsLimit(o.side, o.amount, o.cash, o.heldQuantity)) return "Quantité supérieure à ta position.";
   return null;
 }
 
@@ -157,9 +172,9 @@ function orderBlocker(o: BlockerInput): string | null {
   return amountLimitBlocker(o);
 }
 
-function maxAmountText(side: Side, cash: number, position: ProPosition | undefined): string | null {
-  if (side === "buy") return toApiDecimal(cash, 2).replace(".", ",");
-  return position ? toApiDecimal(position.quantity, 12).replace(".", ",") : null;
+function maxFor(side: Side, cash: number, position: ProPosition | undefined): string | null {
+  if (side === "buy") return maxAmountText(cash, MONEY_DECIMALS);
+  return position ? maxAmountText(position.quantity, QUANTITY_DECIMALS) : null;
 }
 
 function buildOrder(side: Side, coinId: string, amount: number, position: ProPosition | undefined): TradeOrder {
@@ -175,31 +190,35 @@ function submitLabel(trading: boolean, side: Side, coin: CoinChoice | null): str
   return coin ? `${verb} du ${coin.name}` : verb;
 }
 
+/** Shown in place of an estimate. */
+const NO_VALUE = "—";
+
+/** `est` is null for an order above the cash or the position: it can't be sent, so no estimate. */
 function summaryRows(
   side: Side,
-  est: Estimates,
+  est: Estimates | null,
   { cash, feeRate, currency, symbol }: { cash: number; feeRate: number; currency: PortfolioCurrency; symbol: string },
 ): SummaryRow[] {
   const feeLabel = `Frais (${(feeRate * 100).toLocaleString("fr-FR")} %)`;
-  const cents = (v: number) => formatFiatPrice(toCents(v), currency);
+  const cents = (v: number | undefined) => (v === undefined ? NO_VALUE : formatFiatPrice(toCents(v), currency));
   if (side === "buy") {
     return [
       { label: "Liquidités", value: formatFiatPrice(cash, currency) },
-      { label: feeLabel, value: cents(est.buyFee) },
+      { label: feeLabel, value: cents(est?.buyFee) },
       {
         label: "Quantité estimée",
-        value: est.buyQuantity ? `${formatQuantity(est.buyQuantity)} ${symbol}` : "—",
+        value: est?.buyQuantity ? `${formatQuantity(est.buyQuantity)} ${symbol}` : NO_VALUE,
         strong: true,
       },
     ];
   }
   return [
-    { label: feeLabel, value: cents(est.sellFee) },
-    { label: "Montant net estimé", value: cents(est.sellNet), strong: true },
+    { label: feeLabel, value: cents(est?.sellFee) },
+    { label: "Montant net estimé", value: cents(est?.sellNet), strong: true },
     {
       label: "PnL estimé",
-      value: signedFiat(toCents(est.sellPnl), currency),
-      color: trendColor(est.sellPnl),
+      value: est ? signedFiat(toCents(est.sellPnl), currency) : NO_VALUE,
+      color: est ? trendColor(est.sellPnl) : undefined,
     },
   ];
 }
@@ -562,7 +581,7 @@ export default function ProTradeForm({
   };
 
   const fillMax = () => {
-    const max = maxAmountText(side, cash, position);
+    const max = maxFor(side, cash, position);
     if (max !== null) setAmountText(max);
   };
 
@@ -607,7 +626,7 @@ export default function ProTradeForm({
         side={side}
         currency={currency}
         value={amountText}
-        onChange={setAmountText}
+        onChange={(edited) => setAmountText(nextAmountText(amountText, edited, amountDecimals(side)))}
         onMax={fillMax}
         canMax={side === "buy" || position !== undefined}
         reason={reason}
@@ -616,7 +635,12 @@ export default function ProTradeForm({
       />
 
       <OrderSummary
-        rows={summaryRows(side, estimates, { cash, feeRate, currency, symbol })}
+        rows={summaryRows(side, exceedsLimit(side, amount, cash, position?.quantity) ? null : estimates, {
+          cash,
+          feeRate,
+          currency,
+          symbol,
+        })}
       />
 
       <button
