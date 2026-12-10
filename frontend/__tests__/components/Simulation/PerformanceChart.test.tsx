@@ -161,11 +161,15 @@ describe("PerformanceChart", () => {
     render(<PerformanceChart coins={coins} />);
 
     expect(await screen.findByText(/Courbe approximative/)).toBeTruthy();
-    expect(lastData()).toEqual([
-      { time: T0, value: 1000 },
-      { time: T0 + DAY, value: 1000 },
-      { time: NOW, value: 1100 },
-    ]);
+    // The note and the data come from the same state update, but the chart
+    // gets its data in an effect that can run a moment after the note shows.
+    await waitFor(() =>
+      expect(lastData()).toEqual([
+        { time: T0, value: 1000 },
+        { time: T0 + DAY, value: 1000 },
+        { time: NOW, value: 1100 },
+      ]),
+    );
   });
 
   it("offers one curve per held coin and loads its price history", async () => {
