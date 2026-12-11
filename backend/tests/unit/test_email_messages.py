@@ -121,7 +121,7 @@ class TestPriceScheduleEmail:
 
     def test_several_coins_share_one_email_in_their_order(self):
         message = schedule_email(BTC, ETH)
-        assert message.subject == f"BTC, ETH{NBSP}: tes cours"
+        assert message.subject == f"BTC, ETH{NBSP}: vos cours"
         for text in (message.html_body, message.text_body):
             assert f"85{NBSP}432,10{NBSP}€" in text
             assert f"3{NBSP}120,50{NBSP}$" in text

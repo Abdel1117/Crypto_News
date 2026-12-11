@@ -100,7 +100,7 @@ export default function ValueChart({ portfolio }: Readonly<{ portfolio: ProPortf
         <figcaption className="sr-only">Évolution de la valeur du portefeuille, un point par jour</figcaption>
         {history.length < 2 && (
           <output className="block absolute inset-x-0 bottom-3 m-0 text-center text-sm text-(--n-neutral-500)">
-            La courbe se construit jour après jour : reviens demain pour voir l&apos;évolution.
+            La courbe se construit jour après jour : revenez demain pour voir l&apos;évolution.
           </output>
         )}
       </figure>

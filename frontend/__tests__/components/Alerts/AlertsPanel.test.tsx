@@ -284,7 +284,7 @@ describe("AlertsPanel — creating", () => {
   it("explains why the button is disabled", async () => {
     stubApi(makeOverview());
     renderPanel();
-    expect(await screen.findByText("Cherche et choisis une crypto.")).toBeTruthy();
+    expect(await screen.findByText("Cherchez et choisissez une crypto.")).toBeTruthy();
     expect((submitButton() as HTMLButtonElement).disabled).toBe(true);
 
     await chooseBitcoin();
@@ -294,14 +294,14 @@ describe("AlertsPanel — creating", () => {
   });
 
   it("shows the server's refusal and keeps what was typed", async () => {
-    stubApi(makeOverview(), () => jsonResponse(409, { detail: "Tu as déjà cette alerte." }));
+    stubApi(makeOverview(), () => jsonResponse(409, { detail: "Vous avez déjà cette alerte." }));
     renderPanel();
     await chooseBitcoin();
 
     fireEvent.change(thresholdInput(), { target: { value: "50000" } });
     fireEvent.click(submitButton());
 
-    expect((await screen.findByRole("alert")).textContent).toBe("Tu as déjà cette alerte.");
+    expect((await screen.findByRole("alert")).textContent).toBe("Vous avez déjà cette alerte.");
     expect((thresholdInput() as HTMLInputElement).value).toBe("50000");
   });
 

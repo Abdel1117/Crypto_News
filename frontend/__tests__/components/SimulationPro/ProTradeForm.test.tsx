@@ -102,7 +102,7 @@ describe("ProTradeForm — buy", () => {
     await screen.findByText(/Prix actuel/);
 
     fireEvent.change(amountInput(), { target: { value: "9000" } });
-    expect(screen.getByText("Montant supérieur à tes liquidités.")).toBeTruthy();
+    expect(screen.getByText("Montant supérieur à vos liquidités.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Acheter du Solana" }) as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(amountInput(), { target: { value: "0,5" } });
@@ -152,7 +152,7 @@ describe("ProTradeForm — sell", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Position" }), { target: { value: "bitcoin" } });
     await screen.findByText(/détenu/);
     fireEvent.change(amountInput(), { target: { value: "1" } });
-    expect(screen.getByText("Quantité supérieure à ta position.")).toBeTruthy();
+    expect(screen.getByText("Quantité supérieure à votre position.")).toBeTruthy();
   });
 
   it("drops a selected coin that isn't held", () => {
@@ -189,7 +189,7 @@ describe("ProTradeForm — limits of the amount field", () => {
 
     expect(summaryValue(/^Frais/)).toBe("—");
     expect(summaryValue("Quantité estimée")).toBe("—");
-    expect(screen.getByText("Montant supérieur à tes liquidités.")).toBeTruthy();
+    expect(screen.getByText("Montant supérieur à vos liquidités.")).toBeTruthy();
   });
 
   it("shows no estimate for a sale above the position", async () => {
@@ -203,6 +203,6 @@ describe("ProTradeForm — limits of the amount field", () => {
     expect(summaryValue(/^Frais/)).toBe("—");
     expect(summaryValue("Montant net estimé")).toBe("—");
     expect(summaryValue("PnL estimé")).toBe("—");
-    expect(screen.getByText("Quantité supérieure à ta position.")).toBeTruthy();
+    expect(screen.getByText("Quantité supérieure à votre position.")).toBeTruthy();
   });
 });

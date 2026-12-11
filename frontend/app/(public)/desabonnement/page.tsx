@@ -13,10 +13,10 @@ export default function UnsubscribePage() {
       <EmailLinkAction
         path="/alerts/unsubscribe"
         title="Désactiver mes alertes"
-        intro="Toutes tes alertes de prix seront désactivées : tu ne recevras plus d’e-mail d’alerte."
+        intro="Toutes vos alertes de prix seront désactivées : vous ne recevrez plus d’e-mail d’alerte."
         actionLabel="Désactiver toutes mes alertes"
         successTitle="Alertes désactivées"
-        successText="Tu ne recevras plus d’e-mail d’alerte. Tu peux réactiver tes alertes à tout moment depuis ton compte."
+        successText="Vous ne recevrez plus d’e-mail d’alerte. Vous pouvez réactiver vos alertes à tout moment depuis votre compte."
       />
     </Suspense>
   );

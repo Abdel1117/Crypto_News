@@ -223,7 +223,7 @@ class BlogService:
             raise _not_found(COMMENT_NOT_FOUND)
         if comment.user_id != user.id and user.role not in EDITORIAL_ROLES:
             raise BlogError(
-                status.HTTP_403_FORBIDDEN, "Tu ne peux supprimer que tes propres commentaires."
+                status.HTTP_403_FORBIDDEN, "Vous ne pouvez supprimer que vos propres commentaires."
             )
         await self.repo.delete(comment)
         await self.repo.commit()

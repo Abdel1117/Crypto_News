@@ -4,7 +4,7 @@ import { refreshSession } from "../features/auth/authThunks";
 /** Refresh the access token when it expires within this margin. */
 const TOKEN_MARGIN_MS = 30_000;
 
-export const SESSION_EXPIRED = "Ta session a expiré. Reconnecte-toi pour continuer.";
+export const SESSION_EXPIRED = "Votre session a expiré. Reconnectez-vous pour continuer.";
 
 /** An error answered by the API, with its HTTP status and a readable message. */
 export class ApiError extends Error {

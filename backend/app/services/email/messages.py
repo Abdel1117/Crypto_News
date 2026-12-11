@@ -57,22 +57,22 @@ def _layout(title: str, body: str, footer: str) -> str:
 def confirmation_email(to: str, user_id: int) -> EmailMessage:
     link = _link("/confirmer-email", create_email_token(user_id, PURPOSE_CONFIRM_EMAIL))
     body = f"""\
-<p style="line-height: 1.6;">Pour recevoir tes alertes de prix, confirme que cette adresse est bien la tienne.</p>
+<p style="line-height: 1.6;">Pour recevoir vos alertes de prix, confirmez que cette adresse est bien la vôtre.</p>
 <p>{_anchor(link, "Confirmer mon adresse e-mail")}</p>
 <p style="line-height: 1.6;">Ce lien reste valable 24 heures.</p>"""
     return EmailMessage(
         to=to,
-        subject="Confirme ton adresse e-mail",
+        subject="Confirmez votre adresse e-mail",
         html_body=_layout(
-            "Confirme ton adresse e-mail",
+            "Confirmez votre adresse e-mail",
             body,
-            "Si tu n'as rien demandé, ignore cet e-mail : tu ne recevras aucune alerte.",
+            "Si vous n'avez rien demandé, ignorez cet e-mail : vous ne recevrez aucune alerte.",
         ),
         text_body=(
-            "Pour recevoir tes alertes de prix, confirme que cette adresse est bien la tienne :\n"
+            "Pour recevoir vos alertes de prix, confirmez que cette adresse est bien la vôtre :\n"
             f"{link}\n\n"
             "Ce lien reste valable 24 heures.\n"
-            "Si tu n'as rien demandé, ignore cet e-mail : tu ne recevras aucune alerte.\n"
+            "Si vous n'avez rien demandé, ignorez cet e-mail : vous ne recevrez aucune alerte.\n"
         ),
     )
 
@@ -98,9 +98,9 @@ def price_alert_email(
 
     body = f"""\
 <p style="line-height: 1.6;">{html.escape(name)} ({html.escape(symbol)}) vaut <strong>{price_text}</strong>.</p>
-<p style="line-height: 1.6;">Cette alerte est maintenant désactivée. Tu peux la réactiver depuis {_anchor(manage, "tes alertes")}.</p>"""
+<p style="line-height: 1.6;">Cette alerte est maintenant désactivée. Vous pouvez la réactiver depuis {_anchor(manage, "vos alertes")}.</p>"""
     footer = (
-        f"{MARKET_NOTICE} Tu reçois cet e-mail car tu as créé cette alerte sur Crypto-Explorer. "
+        f"{MARKET_NOTICE} Vous recevez cet e-mail car vous avez créé cette alerte sur Crypto-Explorer. "
         f"{_anchor(stop, 'Désactiver toutes mes alertes')}"
     )
     return EmailMessage(
@@ -110,7 +110,7 @@ def price_alert_email(
         text_body=(
             f"{title}\n\n"
             f"{name} ({symbol}) vaut {price_text}.\n"
-            f"Cette alerte est maintenant désactivée. Tu peux la réactiver ici : {manage}\n\n"
+            f"Cette alerte est maintenant désactivée. Vous pouvez la réactiver ici : {manage}\n\n"
             f"{MARKET_NOTICE}\n"
             f"Désactiver toutes mes alertes : {stop}\n"
         ),
@@ -132,7 +132,7 @@ def price_schedule_email(to: str, user_id: int, lines: list[PriceLine]) -> Email
     if len(lines) == 1:
         title = f"{lines[0].symbol}{NBSP}: {format_price(lines[0].price, lines[0].currency)}"
     else:
-        title = f"{', '.join(line.symbol for line in lines)}{NBSP}: tes cours"
+        title = f"{', '.join(line.symbol for line in lines)}{NBSP}: vos cours"
 
     manage = _link("/alertes")
     stop = _link("/desabonnement/envois", create_email_token(user_id, PURPOSE_STOP_SCHEDULES))
@@ -143,7 +143,7 @@ def price_schedule_email(to: str, user_id: int, lines: list[PriceLine]) -> Email
         for line in lines
     )
     footer = (
-        f"{MARKET_NOTICE} Tu reçois cet e-mail car tu as programmé cet envoi sur Crypto-Explorer. "
+        f"{MARKET_NOTICE} Vous recevez cet e-mail car vous avez programmé cet envoi sur Crypto-Explorer. "
         f"{_anchor(manage, 'Gérer mes envois')} · {_anchor(stop, 'Arrêter tous mes envois')}"
     )
     prices_text = "".join(

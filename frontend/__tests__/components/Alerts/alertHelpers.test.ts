@@ -30,7 +30,7 @@ describe("toApiThreshold", () => {
 
 describe("alertBlocker", () => {
   it("asks for a coin first", () => {
-    expect(blocker({ hasCoin: false })).toBe("Cherche et choisis une crypto.");
+    expect(blocker({ hasCoin: false })).toBe("Cherchez et choisissez une crypto.");
   });
 
   it("says nothing while the threshold is empty", () => {

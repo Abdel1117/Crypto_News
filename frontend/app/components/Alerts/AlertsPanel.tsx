@@ -29,17 +29,17 @@ function ConfirmEmailNotice({
   return (
     <section className="n-panel flex flex-col gap-3 p-4.5" aria-labelledby="confirm-email-title">
       <h2 id="confirm-email-title" className="m-0 text-base">
-        Confirme ton adresse e-mail
+        Confirmez votre adresse e-mail
       </h2>
       <p className="m-0 text-sm leading-relaxed text-(--n-neutral-300)">
         Les alertes et les envois programmés sont envoyés à{" "}
         <strong className="break-words">{email}</strong>.
-        Confirme d’abord que cette adresse est bien la tienne : une seule fois suffit.
+        Confirmez d’abord que cette adresse est bien la vôtre : une seule fois suffit.
       </p>
       {state === "sent" ? (
         <output className="block text-sm leading-relaxed text-(--n-accent-300)">
-          E-mail envoyé. Clique sur le lien qu’il contient : cette page se mettra à
-          jour à ton retour.
+          E-mail envoyé. Cliquez sur le lien qu’il contient : cette page se mettra à
+          jour à votre retour.
         </output>
       ) : (
         <button
@@ -91,7 +91,7 @@ export default function AlertsPanel() {
         <div className="flex flex-col gap-3 min-w-0">
           {!alerts_available && (
             <output className="n-panel block m-0 p-4.5 text-sm leading-relaxed text-(--n-neutral-300)">
-              Les alertes ne sont pas disponibles pour le moment. Tes alertes
+              Les alertes ne sont pas disponibles pour le moment. Vos alertes
               existantes sont conservées.
             </output>
           )}
@@ -109,7 +109,7 @@ export default function AlertsPanel() {
               <p className="m-0 text-xs leading-relaxed text-(--n-neutral-500)">
                 Les prix sont vérifiés {describeInterval(check_interval_seconds)} : un
                 mouvement plus court peut passer inaperçu. Une alerte ne se déclenche
-                qu’une fois, puis tu peux la réactiver. Information de marché, pas un
+                qu’une fois, puis vous pouvez la réactiver. Information de marché, pas un
                 conseil en investissement.
               </p>
             </>

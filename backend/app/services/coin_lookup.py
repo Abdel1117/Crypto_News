@@ -13,7 +13,7 @@ async def current_coin(market: MarketService, currency: str, coin_id: str) -> di
     except httpx.HTTPError as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Prix indisponible pour le moment. Réessaie dans un instant.",
+            "Prix indisponible pour le moment. Réessayez dans un instant.",
         ) from exc
     if coin is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Crypto introuvable.")

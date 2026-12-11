@@ -74,7 +74,7 @@ export default function PortfolioSettings({ portfolio, countries, onClose }: Rea
             Pays de résidence
           </h3>
           <p className="m-0 text-sm text-(--n-neutral-400)">
-            Change seulement l&apos;estimation de l&apos;impôt. Ton capital, ta devise et tes ordres ne bougent pas.
+            Change seulement l&apos;estimation de l&apos;impôt. Votre capital, votre devise et vos ordres ne bougent pas.
           </p>
           <div className="flex flex-wrap gap-2 items-end">
             <div className="n-field grow max-w-80">
@@ -115,7 +115,7 @@ export default function PortfolioSettings({ portfolio, countries, onClose }: Rea
             Recommencer
           </h3>
           <p className="m-0 text-sm text-(--n-neutral-400)">
-            Efface tes positions et ton historique, et repars avec un nouveau capital et une nouvelle devise.
+            Efface vos positions et votre historique : vous repartez avec un nouveau capital et une nouvelle devise.
           </p>
           {showReset ? (
             <OnboardingForm
@@ -131,7 +131,7 @@ export default function PortfolioSettings({ portfolio, countries, onClose }: Rea
               onSubmit={(settings) => {
                 if (
                   window.confirm(
-                    "Recommencer la simulation ? Tes positions et ton historique seront définitivement effacés.",
+                    "Recommencer la simulation ? Vos positions et votre historique seront définitivement effacés.",
                   )
                 ) {
                   dispatch(resetPortfolio(settings))

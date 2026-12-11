@@ -29,14 +29,14 @@ export default function SchedulesSection() {
     if (!schedules_available) {
       side = (
         <output className="n-panel block m-0 p-4.5 text-sm leading-relaxed text-(--n-neutral-300)">
-          Les envois programmés ne sont pas disponibles pour le moment. Tes envois
+          Les envois programmés ne sont pas disponibles pour le moment. Vos envois
           existants sont conservés.
         </output>
       );
     } else if (!email_verified) {
       side = (
         <p className="n-panel m-0 p-4.5 text-sm leading-relaxed text-(--n-neutral-300)">
-          Confirme d’abord ton adresse e-mail, en haut de cette page, pour
+          Confirmez d’abord votre adresse e-mail, en haut de cette page, pour
           programmer un envoi.
         </p>
       );
@@ -70,8 +70,8 @@ export default function SchedulesSection() {
           Envois programmés
         </h2>
         <p className="m-0 text-sm leading-relaxed text-(--n-neutral-400)">
-          Reçois le cours d’une crypto par e-mail, chaque jour ou chaque semaine, à
-          l’heure de ton choix.
+          Recevez le cours d’une crypto par e-mail, chaque jour ou chaque semaine, à
+          l’heure de votre choix.
         </p>
       </div>
       {content}

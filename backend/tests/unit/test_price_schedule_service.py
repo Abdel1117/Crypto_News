@@ -105,7 +105,7 @@ class TestCreate:
         with pytest.raises(HTTPException) as exc:
             await service.create(user, request())
         assert exc.value.status_code == 409
-        assert exc.value.detail == "Tu as déjà programmé cet envoi."
+        assert exc.value.detail == "Vous avez déjà programmé cet envoi."
 
     async def test_the_same_coin_at_another_time_is_fine(self, service, user):
         await service.create(user, request())
@@ -290,7 +290,7 @@ class TestSendDue:
         assert await service.send_due() == 2
 
         mine = [m for m in sender.sent if m.to == "user@example.com"]
-        assert [m.subject for m in mine] == [f"BTC, ETH{NBSP}: tes cours"]
+        assert [m.subject for m in mine] == [f"BTC, ETH{NBSP}: vos cours"]
         assert market.live_calls == 1
 
     async def test_more_than_an_hour_late_is_skipped(self, service, session, user, market, sender, clock):

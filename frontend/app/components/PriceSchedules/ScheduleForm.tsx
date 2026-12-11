@@ -55,11 +55,11 @@ export default function ScheduleForm({
 
   let reason: string | null = null;
   if (limitReached) {
-    reason = `Limite de ${maxSchedules} envois programmés atteinte. Supprimes-en un pour en créer un nouveau.`;
+    reason = `Limite de ${maxSchedules} envois programmés atteinte. Supprimez-en un pour en créer un nouveau.`;
   } else if (coin === null) {
-    reason = "Cherche et choisis une crypto.";
+    reason = "Cherchez et choisissez une crypto.";
   } else if (time === null) {
-    reason = "Choisis une heure.";
+    reason = "Choisissez une heure.";
   }
   const canSubmit = coin !== null && time !== null && reason === null && !saving;
 

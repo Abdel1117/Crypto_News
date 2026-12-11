@@ -52,7 +52,7 @@ export default function AlertForm({
   const quote = useQuote(currency, coin);
 
   const limitMessage = limitReached
-    ? `Limite de ${maxAlerts} alertes atteinte. Supprimes-en une pour en créer une nouvelle.`
+    ? `Limite de ${maxAlerts} alertes atteinte. Supprimez-en une pour en créer une nouvelle.`
     : null;
   const reason =
     limitMessage ??

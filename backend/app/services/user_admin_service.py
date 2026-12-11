@@ -21,7 +21,7 @@ class UserAdminService:
         # Keeps at least one admin: another admin has to do it.
         if user.id == admin.id and role != UserRole.admin:
             raise HTTPException(
-                status.HTTP_409_CONFLICT, "Tu ne peux pas retirer ton propre rôle d'admin."
+                status.HTTP_409_CONFLICT, "Vous ne pouvez pas retirer votre propre rôle d'admin."
             )
         user.role = role
         return await self.users.update(user)
