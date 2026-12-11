@@ -190,7 +190,7 @@ describe("SchedulesSection — creating", () => {
     fireEvent.change(screen.getByLabelText("Heure"), { target: { value: "" } });
 
     expect(submitButton().disabled).toBe(true);
-    expect(screen.getByText("Choisis une heure.")).toBeTruthy();
+    expect(screen.getByText("Choisissez une heure.")).toBeTruthy();
   });
 
   it("says when the limit is reached", async () => {
@@ -204,13 +204,13 @@ describe("SchedulesSection — creating", () => {
   });
 
   it("shows the server's refusal", async () => {
-    stubApi(makeOverview(), () => jsonResponse(409, { detail: "Tu as déjà programmé cet envoi." }));
+    stubApi(makeOverview(), () => jsonResponse(409, { detail: "Vous avez déjà programmé cet envoi." }));
     renderSection();
     await chooseBitcoin();
 
     fireEvent.click(submitButton());
 
-    expect((await screen.findByRole("alert")).textContent).toBe("Tu as déjà programmé cet envoi.");
+    expect((await screen.findByRole("alert")).textContent).toBe("Vous avez déjà programmé cet envoi.");
   });
 });
 
@@ -218,7 +218,7 @@ describe("SchedulesSection — account and service", () => {
   it("asks to confirm the address first, and keeps the list", async () => {
     stubApi(makeOverview({ email_verified: false, items: [makeSchedule()] }));
     renderSection();
-    expect(await screen.findByText(/Confirme d’abord ton adresse e-mail/)).toBeTruthy();
+    expect(await screen.findByText(/Confirmez d’abord votre adresse e-mail/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Programmer l’envoi/ })).toBeNull();
     expect(screen.getByText("Chaque jour à 10:00 · en euros")).toBeTruthy();
   });
@@ -269,14 +269,14 @@ describe("SchedulesSection — managing", () => {
 
   it("shows a refusal above the list", async () => {
     stubApi(makeOverview({ items: [makeSchedule({ is_active: false })] }), () =>
-      jsonResponse(403, { detail: "Confirme ton adresse e-mail pour programmer un envoi." }),
+      jsonResponse(403, { detail: "Confirmez votre adresse e-mail pour programmer un envoi." }),
     );
     renderSection();
 
     fireEvent.click(await screen.findByRole("button", { name: /Réactiver/ }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "Confirme ton adresse e-mail pour programmer un envoi.",
+      "Confirmez votre adresse e-mail pour programmer un envoi.",
     );
   });
 });

@@ -37,8 +37,8 @@ export default function ProPositions({ portfolio, selectedId, onSelect }: Readon
 
       {positions.length === 0 ? (
         <p className="n-panel lg:bg-transparent! m-0 px-3.5 py-4 lg:px-0 lg:pt-1 lg:pb-3 text-sm text-(--n-neutral-400)">
-          Aucune position ouverte. Cherche une crypto dans le formulaire d&apos;ordre
-          pour passer ton premier achat.
+          Aucune position ouverte. Cherchez une crypto dans le formulaire d&apos;ordre
+          pour passer votre premier achat.
         </p>
       ) : (
         <>

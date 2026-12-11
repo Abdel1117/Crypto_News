@@ -43,8 +43,8 @@ class EmailVerificationService:
         if previous is not None and now - as_utc(previous) < RESEND_COOLDOWN:
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
-                "Un e-mail vient d'être envoyé. Vérifie ta boîte de réception, "
-                "ou réessaie dans quelques minutes.",
+                "Un e-mail vient d'être envoyé. Vérifiez votre boîte de réception, "
+                "ou réessayez dans quelques minutes.",
             )
 
         user.email_verification_sent_at = now
@@ -58,7 +58,7 @@ class EmailVerificationService:
             await self.users.update(user)
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY,
-                "L'e-mail n'a pas pu être envoyé. Réessaie dans un instant.",
+                "L'e-mail n'a pas pu être envoyé. Réessayez dans un instant.",
             ) from exc
         return True
 

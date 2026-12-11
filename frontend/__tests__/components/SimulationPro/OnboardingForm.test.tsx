@@ -52,8 +52,8 @@ describe("OnboardingForm", () => {
   });
 
   it("shows the server error and the saving state", () => {
-    renderForm(vi.fn(), { saving: true, error: "Tu as déjà un portefeuille de simulation." });
-    expect(screen.getByRole("alert").textContent).toBe("Tu as déjà un portefeuille de simulation.");
+    renderForm(vi.fn(), { saving: true, error: "Vous avez déjà un portefeuille de simulation." });
+    expect(screen.getByRole("alert").textContent).toBe("Vous avez déjà un portefeuille de simulation.");
     expect((screen.getByRole("button", { name: "Enregistrement…" }) as HTMLButtonElement).disabled).toBe(true);
   });
 

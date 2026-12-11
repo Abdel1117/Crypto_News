@@ -91,7 +91,7 @@ class PriceScheduleService:
         if user.email_verified_at is None:
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN,
-                "Confirme ton adresse e-mail pour programmer un envoi.",
+                "Confirmez votre adresse e-mail pour programmer un envoi.",
             )
 
     async def create(self, user: User, data: ScheduleCreate) -> ScheduleOut:
@@ -100,13 +100,13 @@ class PriceScheduleService:
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
                 f"Limite de {MAX_SCHEDULES_PER_USER} envois programmés atteinte. "
-                "Supprimes-en un pour en créer un nouveau.",
+                "Supprimez-en un pour en créer un nouveau.",
             )
         same = await self.repo.find_same(
             user.id, data.coin_id, data.currency, data.frequency, data.weekday, data.hour, data.minute
         )
         if same is not None:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Tu as déjà programmé cet envoi.")
+            raise HTTPException(status.HTTP_409_CONFLICT, "Vous avez déjà programmé cet envoi.")
 
         coin = await current_coin(self.market, data.currency, data.coin_id)
         schedule = PriceSchedule(

@@ -36,7 +36,7 @@ class TradeCreate(BaseModel):
     @model_validator(mode="after")
     def one_of_quantity_or_amount(self):
         if (self.quantity is None) == (self.amount is None):
-            raise ValueError("Indique soit une quantité, soit un montant.")
+            raise ValueError("Indiquez soit une quantité, soit un montant.")
         if self.side == "sell" and self.amount is not None:
             raise ValueError("Une vente s'indique en quantité.")
         return self

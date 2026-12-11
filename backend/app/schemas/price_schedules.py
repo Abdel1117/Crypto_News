@@ -24,7 +24,7 @@ class ScheduleCreate(BaseModel):
         if not is_valid_timezone(self.timezone):
             raise ValueError("Fuseau horaire inconnu.")
         if self.frequency == "weekly" and self.weekday is None:
-            raise ValueError("Choisis le jour de l'envoi.")
+            raise ValueError("Choisissez le jour de l'envoi.")
         if self.frequency == "daily" and self.weekday is not None:
             raise ValueError("Un envoi quotidien n'a pas de jour.")
         return self

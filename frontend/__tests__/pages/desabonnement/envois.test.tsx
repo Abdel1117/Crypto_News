@@ -18,7 +18,7 @@ describe("Stop scheduled emails page", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<StopSchedulesPage />);
 
-    expect(screen.getByText(/Tes alertes de prix ne changent pas/)).toBeTruthy();
+    expect(screen.getByText(/Vos alertes de prix ne changent pas/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Arrêter tous mes envois" }));
 
     expect(await screen.findByRole("heading", { name: "Envois arrêtés" })).toBeTruthy();

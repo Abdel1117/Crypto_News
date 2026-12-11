@@ -12,8 +12,8 @@ export default function BetaBanner() {
       <p className="m-0 mr-auto text-sm leading-normal">
         <strong className="font-medium">Version bêta.</strong>{" "}
         <span className="text-(--n-neutral-400)">
-          Connecte-toi pour choisir ton capital, la fiscalité de ton pays et
-          suivre tes performances, sur tous tes appareils.
+          Connectez-vous pour choisir votre capital, la fiscalité de votre pays et
+          suivre vos performances, sur tous vos appareils.
         </span>
       </p>
       <Link href="/login" className="n-btn n-btn-primary self-start sm:self-auto">

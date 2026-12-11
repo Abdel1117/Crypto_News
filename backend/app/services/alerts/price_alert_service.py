@@ -86,7 +86,7 @@ class PriceAlertService:
         if user.email_verified_at is None:
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN,
-                "Confirme ton adresse e-mail pour activer une alerte.",
+                "Confirmez votre adresse e-mail pour activer une alerte.",
             )
 
     @staticmethod
@@ -106,7 +106,7 @@ class PriceAlertService:
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
                 f"Limite de {MAX_ALERTS_PER_USER} alertes atteinte. "
-                "Supprimes-en une pour en créer une nouvelle.",
+                "Supprimez-en une pour en créer une nouvelle.",
             )
 
         coin = await current_coin(self.market, data.currency, data.coin_id)
@@ -130,7 +130,7 @@ class PriceAlertService:
             await self.repo.commit()
         except IntegrityError as exc:
             await self.repo.rollback()
-            raise HTTPException(status.HTTP_409_CONFLICT, "Tu as déjà cette alerte.") from exc
+            raise HTTPException(status.HTTP_409_CONFLICT, "Vous avez déjà cette alerte.") from exc
         return _alert_out(alert)
 
     async def _owned(self, user: User, alert_id: int) -> PriceAlert:

@@ -100,12 +100,12 @@ def _sell_order(
 ) -> tuple[Decimal, Decimal, Decimal]:
     """Quantity, gross and fee of a sale, checked against the position held."""
     if position is None:
-        raise SimulationError(status.HTTP_409_CONFLICT, "Tu ne détiens pas cette crypto.")
+        raise SimulationError(status.HTTP_409_CONFLICT, "Vous ne détenez pas cette crypto.")
     quantity = requested
     if quantity > position.quantity:
         # Rounding on the client side: accept a hair more than held as "all".
         if quantity - position.quantity > QUANTITY_STEP * 10:
-            raise SimulationError(status.HTTP_409_CONFLICT, "Quantité supérieure à ta position.")
+            raise SimulationError(status.HTTP_409_CONFLICT, "Quantité supérieure à votre position.")
         quantity = position.quantity
     quantity = quantity.quantize(QUANTITY_STEP, rounding=ROUND_DOWN)
     gross = _money(quantity * price)
@@ -212,7 +212,7 @@ class SimulationService:
 
     async def create(self, user_id: int, data: PortfolioCreate) -> PortfolioOut:
         if await self.repo.get_portfolio(user_id) is not None:
-            raise SimulationError(status.HTTP_409_CONFLICT, "Tu as déjà un portefeuille de simulation.")
+            raise SimulationError(status.HTTP_409_CONFLICT, "Vous avez déjà un portefeuille de simulation.")
         await self.repo.add(
             SimPortfolio(
                 user_id=user_id,
@@ -348,7 +348,7 @@ class SimulationService:
         except httpx.HTTPError:
             raise SimulationError(
                 status.HTTP_503_SERVICE_UNAVAILABLE,
-                "Prix indisponible pour le moment. Réessaie dans un instant.",
+                "Prix indisponible pour le moment. Réessayez dans un instant.",
             )
         if coin is None:
             raise SimulationError(status.HTTP_404_NOT_FOUND, "Crypto introuvable.")

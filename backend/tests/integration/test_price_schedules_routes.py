@@ -131,10 +131,10 @@ class TestCreate:
         service.create.assert_not_awaited()
 
     async def test_passes_on_the_services_refusals(self, client, logged_in, service):
-        service.create.side_effect = HTTPException(409, "Tu as déjà programmé cet envoi.")
+        service.create.side_effect = HTTPException(409, "Vous avez déjà programmé cet envoi.")
         response = await client.post("/price-schedules", json=CREATE)
         assert response.status_code == 409
-        assert response.json()["detail"] == "Tu as déjà programmé cet envoi."
+        assert response.json()["detail"] == "Vous avez déjà programmé cet envoi."
 
 
 class TestUpdateAndDelete:
