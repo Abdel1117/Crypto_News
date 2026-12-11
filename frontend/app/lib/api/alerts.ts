@@ -26,6 +26,8 @@ export interface AlertsOverview {
   email_verified: boolean;
   /** False when the server can't check prices or send emails. */
   alerts_available: boolean;
+  /** SMTP is set up: the address can be confirmed even when alerts are off. */
+  email_enabled: boolean;
   max_alerts: number;
   check_interval_seconds: number;
 }

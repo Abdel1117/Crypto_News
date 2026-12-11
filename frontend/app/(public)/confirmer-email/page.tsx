@@ -12,11 +12,11 @@ export default function ConfirmEmailPage() {
     <Suspense>
       <EmailLinkAction
         path="/auth/email-verification/confirm"
-        title="Confirme ton adresse e-mail"
-        intro="Une dernière étape pour recevoir tes alertes de prix à cette adresse."
+        title="Confirmez votre adresse e-mail"
+        intro="Une dernière étape pour recevoir vos alertes de prix à cette adresse."
         actionLabel="Confirmer mon adresse"
         successTitle="Adresse confirmée"
-        successText="Tu peux maintenant créer des alertes de prix."
+        successText="Vous pouvez maintenant créer des alertes de prix."
       />
     </Suspense>
   );

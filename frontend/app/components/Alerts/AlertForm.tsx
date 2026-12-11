@@ -13,6 +13,7 @@ import {
 import { CURRENCY_SYMBOLS } from "@/app/utils/constants/currency";
 import { formatFiatPrice } from "@/app/utils/Format/FrFormat/FrFormat";
 import { alertBlocker, toApiThreshold } from "./alertHelpers";
+import Choice from "./Choice";
 
 const DIRECTIONS: { value: AlertDirection; label: string }[] = [
   { value: "below", label: "Passe sous" },
@@ -23,34 +24,6 @@ const CURRENCIES: { value: Currency; label: string }[] = [
   { value: "eur", label: "EUR" },
   { value: "usd", label: "USD" },
 ];
-
-function Choice<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: Readonly<{
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}>) {
-  return (
-    <fieldset className="n-seg flex! min-w-0" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          className="n-seg-btn"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </fieldset>
-  );
-}
 
 interface AlertFormProps {
   onCreate: (alert: NewAlert) => Promise<void>;
@@ -79,7 +52,7 @@ export default function AlertForm({
   const quote = useQuote(currency, coin);
 
   const limitMessage = limitReached
-    ? `Limite de ${maxAlerts} alertes atteinte. Supprimes-en une pour en créer une nouvelle.`
+    ? `Limite de ${maxAlerts} alertes atteinte. Supprimez-en une pour en créer une nouvelle.`
     : null;
   const reason =
     limitMessage ??

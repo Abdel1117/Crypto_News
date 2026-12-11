@@ -91,11 +91,11 @@ describe("authFetchJson", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        jsonResponse(422, { detail: [{ msg: "Value error, Indique soit une quantité, soit un montant." }] }),
+        jsonResponse(422, { detail: [{ msg: "Value error, Indiquez soit une quantité, soit un montant." }] }),
       ),
     );
     const error = await failure(authFetchJson("/api/x", {}, tools(makeProStore())));
-    expect(error.message).toBe("Indique soit une quantité, soit un montant.");
+    expect(error.message).toBe("Indiquez soit une quantité, soit un montant.");
   });
 
   it("refuses to call the API when logged out", async () => {

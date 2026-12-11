@@ -85,12 +85,12 @@ export default function OnboardingForm({
     >
       <div className="flex flex-col gap-1.5">
         <h2 id="onboarding-title" className="m-0 text-lg">
-          {mode === "create" ? "Crée ton portefeuille de simulation" : "Recommencer la simulation"}
+          {mode === "create" ? "Créez votre portefeuille de simulation" : "Recommencer la simulation"}
         </h2>
         <p className="m-0 text-sm text-(--n-neutral-400) leading-normal">
-          Choisis ton capital de départ et ton pays de résidence. Chaque ordre
-          coûte 0,1 % de frais, et l&apos;impôt sur tes plus-values est estimé
-          selon les règles de ton pays.
+          Choisissez votre capital de départ et votre pays de résidence. Chaque ordre
+          coûte 0,1 % de frais, et l&apos;impôt sur vos plus-values est estimé
+          selon les règles de votre pays.
         </p>
       </div>
 

@@ -250,6 +250,21 @@ class TestOverview:
         service = PriceAlertService(SQLPriceAlertRepository(session), market, None)
         assert (await service.overview(user)).alerts_available is False
 
+    async def test_emails_can_still_be_confirmed_when_alerts_are_off(self, session, market, user, monkeypatch):
+        # The confirmation link only needs SMTP: scheduled price emails use it too.
+        monkeypatch.setattr(settings, "SMTP_HOST", "smtp.test")
+        monkeypatch.setattr(settings, "SMTP_USER", "login@example.com")
+        service = PriceAlertService(SQLPriceAlertRepository(session), market, None)
+        overview = await service.overview(user)
+        assert overview.alerts_available is False
+        assert overview.email_enabled is True
+
+    async def test_says_when_no_email_can_be_sent(self, session, market, user, monkeypatch):
+        monkeypatch.setattr(settings, "SMTP_HOST", "")
+        monkeypatch.setattr(settings, "SMTP_USER", "")
+        service = PriceAlertService(SQLPriceAlertRepository(session), market, None)
+        assert (await service.overview(user)).email_enabled is False
+
 
 class TestManage:
     async def test_can_pause_and_resume(self, service, session, user):

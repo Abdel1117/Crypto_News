@@ -42,6 +42,9 @@ class AlertsOverview(BaseModel):
     email: str
     email_verified: bool
     alerts_available: bool  # false when the server can't check or email alerts
+    # SMTP is set up: the address can be confirmed even when alerts are off,
+    # for scheduled price emails.
+    email_enabled: bool
     max_alerts: int
     check_interval_seconds: int
 

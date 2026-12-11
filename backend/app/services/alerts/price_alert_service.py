@@ -20,6 +20,7 @@ from app.models.user import User
 from app.repositories.alerts.price_alert_sql_repo import SQLPriceAlertRepository
 from app.schemas.alerts import AlertCreate, AlertOut, AlertsOverview
 from app.interface.email_sender import AbstractEmailSender
+from app.services.coin_lookup import current_coin
 from app.services.email.messages import format_price, price_alert_email
 from app.services.market_service import MarketService
 from app.utils.dates import as_utc, utcnow
@@ -71,6 +72,7 @@ class PriceAlertService:
             email=user.email,
             email_verified=user.email_verified_at is not None,
             alerts_available=self.sender is not None,
+            email_enabled=settings.EMAIL_ENABLED,
             max_alerts=MAX_ALERTS_PER_USER,
             check_interval_seconds=settings.PRICE_ALERT_INTERVAL,
         )
@@ -84,24 +86,8 @@ class PriceAlertService:
         if user.email_verified_at is None:
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN,
-                "Confirme ton adresse e-mail pour activer une alerte.",
+                "Confirmez votre adresse e-mail pour activer une alerte.",
             )
-
-    async def _current_coin(self, currency: str, coin_id: str) -> dict:
-        try:
-            coin = await self.market.get_market_by_id(currency, coin_id)
-        except httpx.HTTPError as exc:
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                "Prix indisponible pour le moment. Réessaie dans un instant.",
-            ) from exc
-        if coin is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Crypto introuvable.")
-        if not coin.get("price") or coin["price"] <= 0:
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, "Aucun prix disponible pour cette crypto."
-            )
-        return coin
 
     @staticmethod
     def _refuse_if_reached(symbol: str, direction: str, threshold: Decimal, price: Decimal, currency: str) -> None:
@@ -120,10 +106,10 @@ class PriceAlertService:
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
                 f"Limite de {MAX_ALERTS_PER_USER} alertes atteinte. "
-                "Supprimes-en une pour en créer une nouvelle.",
+                "Supprimez-en une pour en créer une nouvelle.",
             )
 
-        coin = await self._current_coin(data.currency, data.coin_id)
+        coin = await current_coin(self.market, data.currency, data.coin_id)
         symbol = str(coin.get("symbol", data.coin_id)).upper()[:50]
         self._refuse_if_reached(
             symbol, data.direction, data.threshold, Decimal(str(coin["price"])), data.currency
@@ -144,7 +130,7 @@ class PriceAlertService:
             await self.repo.commit()
         except IntegrityError as exc:
             await self.repo.rollback()
-            raise HTTPException(status.HTTP_409_CONFLICT, "Tu as déjà cette alerte.") from exc
+            raise HTTPException(status.HTTP_409_CONFLICT, "Vous avez déjà cette alerte.") from exc
         return _alert_out(alert)
 
     async def _owned(self, user: User, alert_id: int) -> PriceAlert:
@@ -157,7 +143,7 @@ class PriceAlertService:
         alert = await self._owned(user, alert_id)
         if active and not alert.is_active:
             self._require_deliverable(user)
-            coin = await self._current_coin(alert.currency, alert.coin_id)
+            coin = await current_coin(self.market, alert.currency, alert.coin_id)
             self._refuse_if_reached(
                 alert.coin_symbol,
                 alert.direction,
@@ -179,8 +165,8 @@ class PriceAlertService:
     async def unsubscribe(self, token: str) -> int:
         """Turns off every alert of the link's owner, without a login.
 
-        No separate opt-out flag: alerts are the only emails sent, so nothing more
-        goes out until the user turns one on again.
+        No separate opt-out flag: nothing more goes out for alerts until the user
+        turns one on again. Scheduled price emails have their own link.
         """
         user_id = read_email_token(token, PURPOSE_STOP_ALERTS)
         if user_id is None:

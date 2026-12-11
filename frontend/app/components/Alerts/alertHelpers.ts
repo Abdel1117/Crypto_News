@@ -30,7 +30,7 @@ export function alertBlocker({
   direction,
   price,
 }: BlockerInput): string | null {
-  if (!hasCoin) return "Cherche et choisis une crypto.";
+  if (!hasCoin) return "Cherchez et choisissez une crypto.";
   if (!thresholdText.trim()) return null;
 
   const threshold = parseDecimalInput(thresholdText);

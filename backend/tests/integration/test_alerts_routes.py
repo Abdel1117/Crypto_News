@@ -75,6 +75,7 @@ class TestList:
             email="t@example.com",
             email_verified=True,
             alerts_available=True,
+            email_enabled=True,
             max_alerts=20,
             check_interval_seconds=600,
         )
@@ -126,10 +127,10 @@ class TestCreate:
         service.create.assert_not_awaited()
 
     async def test_passes_on_the_services_refusals(self, client, logged_in, service):
-        service.create.side_effect = HTTPException(403, "Confirme ton adresse e-mail.")
+        service.create.side_effect = HTTPException(403, "Confirmez votre adresse e-mail.")
         response = await client.post("/alerts", json=CREATE)
         assert response.status_code == 403
-        assert response.json()["detail"] == "Confirme ton adresse e-mail."
+        assert response.json()["detail"] == "Confirmez votre adresse e-mail."
 
 
 class TestUpdateAndDelete:

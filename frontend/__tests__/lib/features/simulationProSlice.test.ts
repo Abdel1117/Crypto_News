@@ -78,13 +78,13 @@ describe("simulationPro slice", () => {
 
   it("shows why a creation failed", async () => {
     routeFetch({
-      "POST /simulation/portfolio": () => jsonResponse(409, { detail: "Tu as déjà un portefeuille de simulation." }),
+      "POST /simulation/portfolio": () => jsonResponse(409, { detail: "Vous avez déjà un portefeuille de simulation." }),
     });
     const store = makeProStore({ status: "missing" });
 
     await store.dispatch(createPortfolio({ initial_capital: 1000, currency: "eur", country: "FR" }));
 
-    expect(store.getState().simulationPro.saveError).toBe("Tu as déjà un portefeuille de simulation.");
+    expect(store.getState().simulationPro.saveError).toBe("Vous avez déjà un portefeuille de simulation.");
   });
 
   it("places an order, then reloads the portfolio and the history", async () => {

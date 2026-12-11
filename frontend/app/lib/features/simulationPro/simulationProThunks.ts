@@ -25,7 +25,7 @@ type ThunkConfig = {
   rejectValue: { status: number; message: string };
 };
 
-const NETWORK_ERROR = "Connexion au serveur impossible. Vérifie ta connexion et réessaie.";
+const NETWORK_ERROR = "Connexion au serveur impossible. Vérifiez votre connexion et réessayez.";
 
 function toReject(err: unknown) {
   if (err instanceof ApiError) return { status: err.status, message: err.message };

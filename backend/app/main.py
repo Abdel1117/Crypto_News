@@ -16,6 +16,7 @@ from app.clients.coingecko_client import CoinGeckoClient
 from app.db.session import async_session, init_db
 from app.services.alerts.price_alert_service import price_alert_loop
 from app.services.email.smtp_email_sender import build_email_sender
+from app.services.price_schedules.price_schedule_service import price_schedule_loop
 from app.services.market_service import MarketService
 from app.services.simulation.simulation_service import snapshot_loop
 
@@ -79,19 +80,27 @@ async def on_startup() -> None:
         )
         _background_tasks.add(task)
 
-    if settings.PRICE_ALERT_INTERVAL > 0:
-        if settings.EMAIL_ENABLED:
+    # Both loops send emails: without SMTP, neither starts.
+    email_loops = [
+        (price_alert_loop, settings.PRICE_ALERT_INTERVAL),
+        (price_schedule_loop, settings.PRICE_SCHEDULE_INTERVAL),
+    ]
+    wanted = [(loop, interval) for loop, interval in email_loops if interval > 0]
+    if wanted and not settings.EMAIL_ENABLED:
+        logger.warning(
+            "Price alerts and scheduled emails are off: SMTP_HOST and SMTP_USER are not set"
+        )
+    else:
+        for loop, interval in wanted:
             task = asyncio.create_task(
-                price_alert_loop(
+                loop(
                     async_session,
                     lambda: MarketService(CoinGeckoClient()),
                     build_email_sender,
-                    settings.PRICE_ALERT_INTERVAL,
+                    interval,
                 )
             )
             _background_tasks.add(task)
-        else:
-            logger.warning("Price alerts are off: SMTP_HOST and SMTP_USER are not set")
 
 
 @app.on_event("shutdown")

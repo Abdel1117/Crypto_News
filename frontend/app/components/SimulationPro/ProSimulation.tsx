@@ -56,7 +56,7 @@ export default function ProSimulation() {
   if (status === "error" || (status !== "missing" && !portfolio)) {
     return (
       <div className="n-panel flex flex-col items-start gap-3 p-5" role="alert">
-        <p className="m-0 text-sm">{error ?? "Impossible de charger ton portefeuille."}</p>
+        <p className="m-0 text-sm">{error ?? "Impossible de charger votre portefeuille."}</p>
         <button type="button" className="n-btn n-btn-secondary" onClick={() => dispatch(fetchPortfolio())}>
           Réessayer
         </button>

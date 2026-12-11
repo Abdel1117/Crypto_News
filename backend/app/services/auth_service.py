@@ -135,7 +135,7 @@ class AuthService:
         if payload.ver != (user.token_version or 0):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Session expirée. Reconnecte-toi.",
+                detail="Session expirée. Reconnectez-vous.",
                 headers={"WWW-Authenticate": "Bearer"},
             )
         return  self.__create_session(user)

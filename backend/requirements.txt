@@ -22,3 +22,4 @@ pytest-cov
 aiosqlite
 requests
 sqlalchemy[asyncio]
+tzdata

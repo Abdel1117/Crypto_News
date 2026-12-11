@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     # off. Each check costs one CoinGecko call per 250 coins watched: at 600 s,
     # about 4,300 calls a month out of the Demo plan's 10,000.
     PRICE_ALERT_INTERVAL: int = 600
+    # How often (seconds) scheduled price emails are looked for; 0 turns them
+    # off. CoinGecko is called only when one is due.
+    PRICE_SCHEDULE_INTERVAL: int = 60
 
     model_config = {"extra": "ignore"}
 

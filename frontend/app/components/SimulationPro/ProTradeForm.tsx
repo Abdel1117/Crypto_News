@@ -135,8 +135,8 @@ interface BlockerInput {
 }
 
 function pickPrompt(side: Side, hasPositions: boolean): string {
-  if (side === "buy") return "Cherche et choisis une crypto.";
-  return hasPositions ? "Choisis une position à vendre." : "Aucune position à vendre pour le moment.";
+  if (side === "buy") return "Cherchez et choisissez une crypto.";
+  return hasPositions ? "Choisissez une position à vendre." : "Aucune position à vendre pour le moment.";
 }
 
 /** Buy: money, to the cent. Sell: a quantity of crypto. */
@@ -151,11 +151,11 @@ function exceedsLimit(side: Side, amount: number, cash: number, heldQuantity: nu
 /** Why a valid amount is still more, or less, than this order allows. */
 function amountLimitBlocker(o: BlockerInput): string | null {
   if (o.side === "buy") {
-    if (exceedsLimit(o.side, o.amount, o.cash, o.heldQuantity)) return "Montant supérieur à tes liquidités.";
+    if (exceedsLimit(o.side, o.amount, o.cash, o.heldQuantity)) return "Montant supérieur à vos liquidités.";
     if (o.buyGross < MIN_ORDER) return `Montant trop petit : minimum ${formatFiatPrice(MIN_ORDER, o.currency)}.`;
     return null;
   }
-  if (exceedsLimit(o.side, o.amount, o.cash, o.heldQuantity)) return "Quantité supérieure à ta position.";
+  if (exceedsLimit(o.side, o.amount, o.cash, o.heldQuantity)) return "Quantité supérieure à votre position.";
   return null;
 }
 
@@ -163,7 +163,7 @@ function amountLimitBlocker(o: BlockerInput): string | null {
 function orderBlocker(o: BlockerInput): string | null {
   if (!o.hasSelection) return pickPrompt(o.side, o.hasPositions);
   if (o.price === null) {
-    return o.priceFailed ? "Prix indisponible pour cette crypto, réessaie plus tard." : "Chargement du prix…";
+    return o.priceFailed ? "Prix indisponible pour cette crypto, réessayez plus tard." : "Chargement du prix…";
   }
   if (o.amount <= 0) {
     if (!o.amountText) return null;
@@ -367,7 +367,7 @@ export function CoinSearchField({
             <output className="block m-0 mt-1 text-xs text-(--n-neutral-500)">Recherche…</output>
           )}
           {search.state === "error" && (
-            <output className="block m-0 mt-1 text-xs text-(--n-down)">Recherche indisponible, réessaie.</output>
+            <output className="block m-0 mt-1 text-xs text-(--n-down)">Recherche indisponible, réessayez.</output>
           )}
           {search.results.length > 0 && <SearchResults coins={search.results} onChoose={onChoose} />}
         </>
