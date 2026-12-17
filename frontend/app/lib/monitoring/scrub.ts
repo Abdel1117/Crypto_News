@@ -7,7 +7,9 @@
  * error messages.
  */
 
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+// Each part is bounded (to the lengths an address allows), or the pattern
+// would backtrack over a long message without an address, for seconds.
+const EMAIL = /[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g;
 const EMAIL_MASK = "[email]";
 
 /** Only the fields filtered here: the module doesn't depend on the SDK. */

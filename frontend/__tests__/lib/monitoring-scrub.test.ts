@@ -142,3 +142,18 @@ describe("scrubBreadcrumb", () => {
     expect(scrubBreadcrumb({ ...crumb })).toEqual(crumb);
   });
 });
+
+describe("performance", () => {
+  // A long error message must not make the pattern backtrack over it.
+  it("scrubs a long message without an email quickly", () => {
+    const message = "a".repeat(40_000);
+    const start = performance.now();
+    expect(scrubEvent({ message }).message).toBe(message);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it("still masks long but valid addresses", () => {
+    const local = "x".repeat(64);
+    expect(scrubEvent({ message: `pour ${local}@sous.domaine.example.fr` }).message).toBe("pour [email]");
+  });
+});
