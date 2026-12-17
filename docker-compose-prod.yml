@@ -1,3 +1,11 @@
+# Docker keeps logs forever by default, until the disk is full: 30 MB at most per
+# service.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 # Shared by db-backup and db-restore: same image as db, so pg_dump matches the
 # server's version.
 x-backup: &backup
@@ -8,6 +16,8 @@ x-backup: &backup
     PGPASSWORD: ${DB_PASSWORD}
     PGDATABASE: ${DB_NAME}
     BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    HEALTHCHECK_BACKUP_URL: ${HEALTHCHECK_BACKUP_URL:-}
+  logging: *logging
   depends_on:
     db:
       condition: service_healthy
@@ -25,6 +35,7 @@ services:
     environment:
       - API_INTERNAL_URL=http://backend:${PORT_BACK}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - backend
 
@@ -47,7 +58,16 @@ services:
     # Uploaded blog images: kept across rebuilds, served by nginx.
     volumes:
       - blog_media:/app/media
+    # Shown by `docker compose ps`. Docker doesn't restart an unhealthy container:
+    # the uptime monitor is what sends the email (see the README, "Surveillance").
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -T 5 -O /dev/null http://127.0.0.1:${PORT_BACK}/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
@@ -62,6 +82,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
+    logging: *logging
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
       interval: 5s
@@ -115,6 +136,7 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - blog_media:/srv/media:ro
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - frontend
       - backend
