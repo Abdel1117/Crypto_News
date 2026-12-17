@@ -124,3 +124,21 @@ class TestMissingMonitoring:
 
     async def test_development_says_nothing(self, monkeypatch, started):
         assert await self.warnings(monkeypatch, started, "development", []) == []
+
+
+class TestHeartbeatAddresses:
+    async def test_each_loop_gets_its_own(self, monkeypatch, started):
+        configure(monkeypatch)
+        snapshots = AsyncMock()
+        monkeypatch.setattr(main, "snapshot_loop", snapshots)
+        monkeypatch.setattr(settings, "HEALTHCHECK_PRICE_ALERTS_URL", "https://hc.test/alerts")
+        monkeypatch.setattr(settings, "HEALTHCHECK_PRICE_SCHEDULES_URL", "https://hc.test/schedules")
+        monkeypatch.setattr(settings, "HEALTHCHECK_SNAPSHOTS_URL", "https://hc.test/snapshots")
+        # `started` turns the snapshots off for the other tests.
+        monkeypatch.setattr(settings, "SIM_SNAPSHOT_INTERVAL", 3600)
+
+        loops = await started()
+
+        assert loops.alerts.call_args.kwargs == {"heartbeat_url": "https://hc.test/alerts"}
+        assert loops.schedules.call_args.kwargs == {"heartbeat_url": "https://hc.test/schedules"}
+        assert snapshots.call_args.kwargs == {"heartbeat_url": "https://hc.test/snapshots"}

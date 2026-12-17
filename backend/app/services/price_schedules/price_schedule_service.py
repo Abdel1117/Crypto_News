@@ -21,6 +21,7 @@ from app.repositories.price_schedules.price_schedule_sql_repo import SQLPriceSch
 from app.schemas.price_schedules import ScheduleCreate, ScheduleOut, SchedulesOverview
 from app.services.coin_lookup import current_coin
 from app.services.email.messages import PriceLine, price_schedule_email
+from app.services.heartbeat import ping
 from app.services.market_service import MarketService
 from app.services.price_schedules.schedule_time import next_occurrence
 from app.utils.dates import as_utc, utcnow
@@ -71,6 +72,9 @@ class PriceScheduleService:
         self.market = market
         self.sender = sender
         self.now = now
+        # Whether the last send_due() couldn't do its job; read by the loop.
+        self.round_failed = False
+        self._failed_emails = 0
 
     async def overview(self, user: User) -> SchedulesOverview:
         schedules = await self.repo.list_for_user(user.id)
@@ -162,6 +166,8 @@ class PriceScheduleService:
     async def send_due(self) -> int:
         """Emails every schedule that is due, one email per user; returns how many
         emails were sent."""
+        self.round_failed = False
+        self._failed_emails = 0
         if self.sender is None:
             return 0
         now = self.now()
@@ -184,6 +190,7 @@ class PriceScheduleService:
             )
         except httpx.HTTPError:
             logger.warning("Scheduled price emails postponed: prices unavailable")
+            self.round_failed = True
             return 0
 
         by_user: dict[int, tuple[str, list[PriceSchedule]]] = {}
@@ -197,6 +204,9 @@ class PriceScheduleService:
                 sent += await self._send_to_user(user_id, email, schedules, prices, now)
             except Exception:
                 logger.exception("Scheduled price emails for user %s failed this round", user_id)
+                self._failed_emails += 1
+        # One email out proves that sending works: the others failed on their own.
+        self.round_failed = self._failed_emails > 0 and sent == 0
         return sent
 
     @staticmethod
@@ -239,6 +249,7 @@ class PriceScheduleService:
             await self.sender.send(price_schedule_email(email, user_id, lines))
         except Exception:
             logger.exception("Scheduled price email for user %s could not be sent", user_id)
+            self._failed_emails += 1
             for schedule, previous, _ in priced:
                 await self.repo.release(schedule.id, previous)
             return 0
@@ -247,8 +258,11 @@ class PriceScheduleService:
         return 1
 
 
-async def price_schedule_loop(session_factory, market_factory, sender_factory, interval_seconds: int) -> None:
-    """Sends the scheduled price emails that are due, every `interval_seconds`."""
+async def price_schedule_loop(
+    session_factory, market_factory, sender_factory, interval_seconds: int, heartbeat_url: str = ""
+) -> None:
+    """Sends the scheduled price emails that are due, every `interval_seconds`;
+    each round that did its job is signalled to `heartbeat_url`."""
     while True:
         try:
             async with session_factory() as session:
@@ -258,6 +272,8 @@ async def price_schedule_loop(session_factory, market_factory, sender_factory, i
                 sent = await service.send_due()
                 if sent:
                     logger.info("Scheduled price emails sent: %s", sent)
+            if not service.round_failed:
+                await ping(heartbeat_url)
         except asyncio.CancelledError:
             raise
         except Exception:

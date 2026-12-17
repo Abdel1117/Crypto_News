@@ -1,7 +1,7 @@
 import asyncio
 from decimal import Decimal
 from functools import partial
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import HTTPException
@@ -499,8 +499,61 @@ class TestCheck:
         assert market.live_calls == 0
 
 
+class TestRoundFailed:
+    """What the loop reads to know whether the check did its job."""
+
+    async def test_nothing_to_send_is_fine(self, service, session, user):
+        await service.check_all()  # no alert at all
+        assert service.round_failed is False
+        await stored_alert(session, user)  # threshold not reached
+        await service.check_all()
+        assert service.round_failed is False
+
+    async def test_an_email_sent_is_fine(self, service, session, market, user):
+        await stored_alert(session, user)
+        set_price(market, 40000)
+        assert await service.check_all() == 1
+        assert service.round_failed is False
+
+    async def test_prices_unavailable_is_a_failure(self, service, session, market, user):
+        await stored_alert(session, user)
+        market.fail = True
+        await service.check_all()
+        assert service.round_failed is True
+
+    async def test_no_email_could_leave_then_one_does(self, service, session, market, sender, user):
+        await stored_alert(session, user)
+        set_price(market, 40000)
+        sender.fail_all = True
+        await service.check_all()
+        assert service.round_failed is True
+
+        sender.fail_all = False
+        assert await service.check_all() == 1
+        assert service.round_failed is False
+
+    async def test_one_email_sent_is_enough(self, service, session, market, sender, user):
+        other = await make_user(session, "other@example.com")
+        await stored_alert(session, user)
+        await stored_alert(session, other)
+        set_price(market, 40000)
+        sender.fail_for = {"user@example.com"}
+        assert await service.check_all() == 1
+        assert service.round_failed is False
+
+    async def test_an_alert_paused_meanwhile_is_not_a_failure(self, service, session, market, user, monkeypatch):
+        await stored_alert(session, user)
+        set_price(market, 40000)
+        monkeypatch.setattr(service.repo, "claim", AsyncMock(return_value=False))
+        assert await service.check_all() == 0
+        assert service.round_failed is False
+
+
+HEARTBEAT = "https://hc.test/alerts"
+
+
 class TestLoop:
-    async def run_loop(self, engine, market, sender, rounds=1):
+    async def run_loop(self, engine, market, sender, rounds=1, heartbeat_url=""):
         """Runs the loop for a few rounds: the sleep after the last one stops it."""
         sleeps = []
 
@@ -512,7 +565,9 @@ class TestLoop:
         factory = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
         with patch("app.services.alerts.price_alert_service.asyncio.sleep", fake_sleep):
             with pytest.raises(asyncio.CancelledError):
-                await price_alert_loop(factory, lambda: market, lambda: sender, 600)
+                await price_alert_loop(
+                    factory, lambda: market, lambda: sender, 600, heartbeat_url=heartbeat_url
+                )
         return sleeps
 
     async def test_checks_then_waits_for_the_interval(self, engine, session, market, sender, user):
@@ -539,3 +594,32 @@ class TestLoop:
             await self.run_loop(engine, market, sender, rounds=2)
         assert calls == 2
         assert len(sender.sent) == 1
+
+    @pytest.fixture
+    def ping(self, monkeypatch):
+        ping = AsyncMock()
+        monkeypatch.setattr("app.services.alerts.price_alert_service.ping", ping)
+        return ping
+
+    async def test_a_good_round_sends_the_heartbeat(self, engine, market, sender, ping):
+        await self.run_loop(engine, market, sender, heartbeat_url=HEARTBEAT)
+        ping.assert_awaited_once_with(HEARTBEAT)
+
+    async def test_a_failed_round_stays_silent(self, engine, session, market, sender, user, ping):
+        await stored_alert(session, user)
+        market.fail = True
+        await self.run_loop(engine, market, sender, heartbeat_url=HEARTBEAT)
+        ping.assert_not_awaited()
+
+    async def test_a_crashed_round_stays_silent(self, engine, market, sender, ping):
+        with patch.object(PriceAlertService, "check_all", side_effect=RuntimeError("database hiccup")):
+            await self.run_loop(engine, market, sender, heartbeat_url=HEARTBEAT)
+        ping.assert_not_awaited()
+
+    async def test_the_heartbeat_holds_no_database_connection(self, engine, market, sender, ping):
+        # It can take ten seconds: the session must be closed by then.
+        closed_by_then = []
+        with patch.object(AsyncSession, "close", autospec=True, side_effect=AsyncSession.close) as close:
+            ping.side_effect = lambda _url: closed_by_then.append(close.called)
+            await self.run_loop(engine, market, sender, heartbeat_url=HEARTBEAT)
+        assert closed_by_then == [True]
