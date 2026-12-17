@@ -182,6 +182,8 @@ En local, le navigateur appelle directement l'API sur le port 4000.
 | **CircleCI** | Tests et déploiement |
 | **SonarCloud** | Analyse de la qualité du code sur `dev` |
 | **Let's Encrypt** | Certificats HTTPS |
+| **Sentry** | Surveillance du site depuis l'extérieur |
+| **Healthchecks.io** | Surveillance des tâches de fond et des sauvegardes |
 
 ---
 
@@ -333,6 +335,7 @@ Au démarrage, le backend applique les migrations puis crée les tables manquant
 | `BACKUP_DIR` | `.env` | Facultative, production. Dossier des sauvegardes sur le serveur : `/var/backups/crypto-explorer` par défaut (voir [Sauvegardes](#sauvegardes)). |
 | `BACKUP_KEEP_DAYS` | `.env` | Facultative, production. Nombre de jours de conservation des sauvegardes : 14 par défaut. |
 | `SIM_SNAPSHOT_INTERVAL` | `.env` | Facultative. Secondes entre deux enregistrements de la valeur des portefeuilles : 3600 par défaut, 0 pour désactiver. |
+| `HEALTHCHECK_PRICE_ALERTS_URL`, `HEALTHCHECK_PRICE_SCHEDULES_URL`, `HEALTHCHECK_SNAPSHOTS_URL`, `HEALTHCHECK_BACKUP_URL` | `.env` | Facultatives, production. Adresses données par Healthchecks.io, une par tâche (voir [Surveillance](#surveillance)). Sans adresse, la tâche n'est pas surveillée. Ne pas les publier : qui les connaît peut envoyer de faux signaux. |
 | `NEXT_PUBLIC_API_BACK_END` | `frontend/.env` | URL de l'API vue par le navigateur. |
 | `API_INTERNAL_URL` | `docker-compose-*.yml` | URL de l'API vue par le serveur Next (pages du blog), déjà réglée sur `http://backend:${PORT_BACK}`. Sans Docker, `NEXT_PUBLIC_API_BACK_END` sert de valeur par défaut. |
 | `NEXT_PUBLIC_WS_BACK_END` | `frontend/.env` | URL du WebSocket vue par le navigateur. |
@@ -387,6 +390,7 @@ La documentation complète est générée par Swagger sur http://localhost:4000/
 | `/simulation` | `GET /countries` | Public |
 | `/simulation` | `GET/POST/PATCH /portfolio`, `POST /portfolio/reset`, `GET /quotes`, `GET/POST /trades` | Connecté |
 | `/contact` | `POST /send` | Public |
+| `/health` | `GET` sur le préfixe : 200 si la base répond, 503 sinon | Public |
 
 ---
 
@@ -521,7 +525,7 @@ Le service `db-backup` sauvegarde la base et les images du blog à son démarrag
 - **Emplacement :** `/var/backups/crypto-explorer` sur le serveur (`BACKUP_DIR`), hors du dossier du projet : supprimer ou recloner le projet ne les efface pas.
 - **Fichiers :** `db-<date>.dump` (base, format de `pg_dump`) et `media-<date>.tar.gz` (images du blog), datés en UTC, par exemple `db-20261209-030000.dump`. Ils contiennent les e-mails et les mots de passe hachés des comptes : seul root peut les lire.
 - **Conservation :** 14 jours (`BACKUP_KEEP_DAYS`). Les anciennes sauvegardes ne sont supprimées qu'après une sauvegarde réussie : si les sauvegardes échouent, les précédentes restent.
-- **Contrôle :** chaque dump est relu avant d'être gardé. `docker compose -f docker-compose-prod.yml ps` affiche `db-backup` en `unhealthy` quand la dernière sauvegarde réussie a plus de 26 heures, et `docker compose -f docker-compose-prod.yml logs db-backup` montre chaque passage.
+- **Contrôle :** chaque dump est relu avant d'être gardé. `docker compose -f docker-compose-prod.yml ps` affiche `db-backup` en `unhealthy` quand la dernière sauvegarde réussie a plus de 26 heures, et `docker compose -f docker-compose-prod.yml logs db-backup` montre chaque passage. Avec `HEALTHCHECK_BACKUP_URL`, un e-mail prévient quand une sauvegarde manque (voir [Surveillance](#surveillance)).
 
 > Ces sauvegardes restent sur le serveur : elles protègent d'une erreur (suppression, migration ratée, `docker compose down -v`), pas de la perte du serveur. Pour cela, il faut aussi en garder une copie ailleurs.
 
@@ -541,6 +545,54 @@ docker compose -f docker-compose-prod.yml start backend
 ```
 
 La restauration remplace les données actuelles : tout ce qui a été écrit depuis la sauvegarde est perdu. Le fichier d'images est facultatif. La restauration vérifie les deux fichiers avant de commencer, refuse de démarrer tant que le backend est connecté à la base, et s'exécute en une seule transaction : en cas d'erreur, la base reste telle qu'elle était. Au redémarrage, le backend applique les migrations plus récentes que la sauvegarde.
+
+### Surveillance
+
+Deux services gratuits préviennent par e-mail quand quelque chose ne marche plus. Ils tournent hors du serveur : ils préviennent donc aussi quand c'est lui qui tombe, et une panne du SMTP du site ne les empêche pas d'écrire.
+
+- **Le site répond-il ?** Sentry ouvre `https://crypto-explorer.fr/health` chaque minute. Cette page interroge l'API, qui interroge la base : une seule adresse teste le nom de domaine, le certificat, nginx, Next, l'API et PostgreSQL.
+- **Les tâches de fond tournent-elles ?** Les alertes de prix, les envois programmés, les valeurs des portefeuilles et les sauvegardes envoient un signal à Healthchecks.io après chaque passage réussi. Quand les signaux s'arrêtent, il envoie un e-mail. Une erreur passagère, de CoinGecko par exemple, ne déclenche rien.
+
+À savoir :
+
+- Une panne du SMTP n'est vue que lorsqu'un e-mail doit partir.
+- `/health` passe directement de Next à l'API : une panne limitée au relais `/api` de nginx (connexion et prix en panne, pages affichées) n'est pas vue.
+- Docker ne redémarre pas un backend bloqué, il l'affiche en `unhealthy` dans `docker compose -f docker-compose-prod.yml ps`. Pour le relancer : `docker compose -f docker-compose-prod.yml restart backend`.
+- Un certificat expiré est signalé le jour où il expire, pas avant.
+
+**1. Healthchecks.io :** créer un compte, puis une tâche (« check ») par ligne, avec une période simple.
+
+| Tâche | Variable | Période | Tolérance (« grace time ») |
+|---|---|---|---|
+| Alertes de prix | `HEALTHCHECK_PRICE_ALERTS_URL` | 10 minutes | 25 minutes |
+| Envois programmés | `HEALTHCHECK_PRICE_SCHEDULES_URL` | 1 minute | 15 minutes |
+| Valeurs des portefeuilles | `HEALTHCHECK_SNAPSHOTS_URL` | 1 heure | 2 heures |
+| Sauvegardes | `HEALTHCHECK_BACKUP_URL` | 1 jour | 2 heures |
+
+Copier l'adresse de chaque tâche (`https://hc-ping.com/…`) dans le `.env` du serveur, puis relancer les services. nginx est relancé aussi : il garde sinon l'ancienne adresse interne du backend.
+
+```bash
+docker compose -f docker-compose-prod.yml up -d
+docker compose -f docker-compose-prod.yml restart nginx
+```
+
+**Vérifier ensuite que les quatre tâches passent au vert** en quelques minutes : chacune envoie un signal au démarrage. Une tâche qui n'a jamais reçu de signal n'envoie jamais d'e-mail, donc elle ne surveille rien. Dans ce cas, vérifier son adresse et les logs du backend ou de `db-backup` ; sans SMTP, les alertes et les envois programmés ne démarrent pas.
+
+Les périodes correspondent aux intervalles par défaut : si vous changez `PRICE_ALERT_INTERVAL`, `PRICE_SCHEDULE_INTERVAL` ou `SIM_SNAPSHOT_INTERVAL`, changez aussi la période de la tâche.
+
+**2. Sentry :** une fois `/health` en ligne, créer une organisation en choisissant la région **UE** (ce choix est définitif), puis :
+
+- un moniteur de disponibilité sur `https://crypto-explorer.fr/health`, chaque minute, en panne après 3 échecs de suite ;
+- une règle d'alerte qui envoie un e-mail quand ce moniteur signale une panne. **Sans cette règle, Sentry n'envoie rien.**
+
+**3. Essayer chaque alerte une fois :** une alerte jamais reçue n'est pas une alerte qui marche.
+
+- Sentry : créer d'abord le moniteur sur une adresse qui n'existe pas (`https://crypto-explorer.fr/test-surveillance`), attendre l'e-mail, puis corriger l'adresse.
+- Healthchecks.io : créer une tâche d'essai avec une période et une tolérance d'une minute, ouvrir son adresse une fois dans le navigateur, attendre l'e-mail, puis la supprimer.
+
+Au démarrage en production, le backend liste dans ses logs les variables de surveillance qui manquent.
+
+Les logs des conteneurs sont limités à 30 Mo par service. Pour les lire : `docker compose -f docker-compose-prod.yml logs --tail 100 backend`.
 
 ---
 

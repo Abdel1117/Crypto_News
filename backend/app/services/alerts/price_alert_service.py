@@ -22,6 +22,7 @@ from app.schemas.alerts import AlertCreate, AlertOut, AlertsOverview
 from app.interface.email_sender import AbstractEmailSender
 from app.services.coin_lookup import current_coin
 from app.services.email.messages import format_price, price_alert_email
+from app.services.heartbeat import ping
 from app.services.market_service import MarketService
 from app.utils.dates import as_utc, utcnow
 
@@ -62,6 +63,9 @@ class PriceAlertService:
         self.repo = repo
         self.market = market
         self.sender = sender
+        # Whether the last check_all() couldn't do its job; read by the loop.
+        self.round_failed = False
+        self._failed_emails = 0
 
     # ---------- what the user manages ----------
 
@@ -177,6 +181,8 @@ class PriceAlertService:
 
     async def check_all(self) -> int:
         """Emails every alert whose threshold is reached; returns how many were sent."""
+        self.round_failed = False
+        self._failed_emails = 0
         if self.sender is None:
             return 0
         watched = await self.repo.list_deliverable()
@@ -190,6 +196,7 @@ class PriceAlertService:
             )
         except httpx.HTTPError:
             logger.warning("Price alerts skipped this round: prices unavailable")
+            self.round_failed = True
             return 0
 
         sent = 0
@@ -200,6 +207,8 @@ class PriceAlertService:
             price = Decimal(str(raw))
             if is_reached(alert.direction, Decimal(alert.threshold), price):
                 sent += await self._fire(alert, email, price)
+        # One email out proves that sending works: the others failed on their own.
+        self.round_failed = self._failed_emails > 0 and sent == 0
         return sent
 
     async def _fire(self, alert: PriceAlert, email: str, price: Decimal) -> bool:
@@ -222,13 +231,17 @@ class PriceAlertService:
             )
         except Exception:
             logger.exception("Price alert %s could not be emailed", alert.id)
+            self._failed_emails += 1
             await self.repo.release(alert.id)
             return False
         return True
 
 
-async def price_alert_loop(session_factory, market_factory, sender_factory, interval_seconds: int) -> None:
-    """Checks every alert, every `interval_seconds`."""
+async def price_alert_loop(
+    session_factory, market_factory, sender_factory, interval_seconds: int, heartbeat_url: str = ""
+) -> None:
+    """Checks every alert, every `interval_seconds`; each check that did its job
+    is signalled to `heartbeat_url`."""
     while True:
         try:
             async with session_factory() as session:
@@ -238,6 +251,8 @@ async def price_alert_loop(session_factory, market_factory, sender_factory, inte
                 sent = await service.check_all()
                 if sent:
                     logger.info("Price alerts emailed: %s", sent)
+            if not service.round_failed:
+                await ping(heartbeat_url)
         except asyncio.CancelledError:
             raise
         except Exception:

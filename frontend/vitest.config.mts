@@ -33,5 +33,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ["./vitest.setups.ts"],
     pool: "threads",
+    // Above the 5 s a single wait may take (see vitest.setups.ts).
+    testTimeout: 20000,
   },
 })

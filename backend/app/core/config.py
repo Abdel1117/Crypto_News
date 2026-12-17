@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     # off. CoinGecko is called only when one is due.
     PRICE_SCHEDULE_INTERVAL: int = 60
 
+    # Addresses that Healthchecks.io gives for each task: a task signals there
+    # each time it succeeds, and an email goes out when the signals stop. Empty:
+    # that task isn't watched. The backup one is read by backup/backup.sh.
+    HEALTHCHECK_PRICE_ALERTS_URL: str = ""
+    HEALTHCHECK_PRICE_SCHEDULES_URL: str = ""
+    HEALTHCHECK_SNAPSHOTS_URL: str = ""
+    HEALTHCHECK_BACKUP_URL: str = ""
+
     model_config = {"extra": "ignore"}
 
     @property
@@ -52,6 +60,17 @@ class Settings(BaseSettings):
     @property
     def EMAIL_ENABLED(self) -> bool:
         return bool(self.SMTP_HOST and self.SMTP_USER)
+
+    @property
+    def MISSING_MONITORING(self) -> list[str]:
+        """The monitoring variables that aren't set."""
+        names = (
+            "HEALTHCHECK_PRICE_ALERTS_URL",
+            "HEALTHCHECK_PRICE_SCHEDULES_URL",
+            "HEALTHCHECK_SNAPSHOTS_URL",
+            "HEALTHCHECK_BACKUP_URL",
+        )
+        return [name for name in names if not getattr(self, name)]
 
     @property
     def PUBLIC_URL(self) -> str:

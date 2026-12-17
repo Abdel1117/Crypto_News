@@ -34,6 +34,7 @@ from app.schemas.simulation import (
     QuotesOut,
     TradeStatsOut,
 )
+from app.services.heartbeat import ping
 from app.services.market_service import MarketService
 from app.services.simulation.engine import ZERO, Position, ReplayResult, TradeRecord, replay
 from app.services.simulation.metrics import risk_stats, trade_stats
@@ -160,6 +161,8 @@ class SimulationService:
     def __init__(self, repo: SQLSimulationRepository, market: MarketService) -> None:
         self.repo = repo
         self.market = market
+        # Whether the last snapshot_all() recorded nothing it should have; read by the loop.
+        self.round_failed = False
 
     # ---------- helpers ----------
 
@@ -475,6 +478,7 @@ class SimulationService:
                 done += 1
             except Exception:
                 logger.exception("Snapshot failed for portfolio %s", portfolio.id)
+        self.round_failed = bool(portfolios) and done == 0
         return done
 
 
@@ -498,14 +502,19 @@ def _trade_out(t: TradeRecord, realized: Decimal | None, taxable: Decimal | None
     )
 
 
-async def snapshot_loop(session_factory, market_factory, interval_seconds: int) -> None:
-    """Records every portfolio's daily value, every `interval_seconds`."""
+async def snapshot_loop(
+    session_factory, market_factory, interval_seconds: int, heartbeat_url: str = ""
+) -> None:
+    """Records every portfolio's daily value, every `interval_seconds`; each round
+    that did its job is signalled to `heartbeat_url`."""
     while True:
         try:
             async with session_factory() as session:
                 service = SimulationService(SQLSimulationRepository(session), market_factory())
                 count = await service.snapshot_all()
                 logger.info("Simulation snapshots recorded: %s", count)
+            if not service.round_failed:
+                await ping(heartbeat_url)
         except asyncio.CancelledError:
             raise
         except Exception:
