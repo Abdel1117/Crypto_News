@@ -13,7 +13,7 @@ describe("sentryOptions", () => {
   it("collects errors only", () => {
     const options = sentryOptions(DSN, "production");
     expect(Object.keys(options ?? {}).sort()).toEqual(
-      ["beforeBreadcrumb", "beforeSend", "dataCollection", "dsn", "environment"],
+      ["beforeBreadcrumb", "beforeSend", "dataCollection", "dsn", "environment", "integrations"],
     );
     expect(options).toMatchObject({ dsn: DSN, environment: "production" });
   });
@@ -26,6 +26,16 @@ describe("sentryOptions", () => {
       urlQueryParams: false,
       httpBodies: [],
     });
+  });
+
+  // Release health would send a session, with the visitor's IP, on every page
+  // view: dormant without a release today, but errors only means errors only.
+  it("sends no session on page views", () => {
+    const integrations = sentryOptions(DSN, "production")?.integrations;
+    expect(typeof integrations).toBe("function");
+    const defaults = [{ name: "InboundFilters" }, { name: "BrowserSession" }, { name: "Dedupe" }];
+    const kept = (integrations as (d: typeof defaults) => typeof defaults)(defaults);
+    expect(kept.map((i) => i.name)).toEqual(["InboundFilters", "Dedupe"]);
   });
 
   it("uses the filters", () => {

@@ -4,7 +4,7 @@ import { scrubBreadcrumb, scrubEvent } from "./scrub";
 /** What both inits share: the browser's and the Next server's. */
 export type SentryOptions = Pick<
   BrowserOptions,
-  "dsn" | "environment" | "dataCollection" | "beforeSend" | "beforeBreadcrumb"
+  "dsn" | "environment" | "dataCollection" | "integrations" | "beforeSend" | "beforeBreadcrumb"
 >;
 
 /**
@@ -28,6 +28,9 @@ export function sentryOptions(
       urlQueryParams: false,
       httpBodies: [],
     },
+    // Release health would send a session, with the visitor's IP, on every
+    // page view as soon as the build knows its release.
+    integrations: (defaults) => defaults.filter((integration) => integration.name !== "BrowserSession"),
     beforeSend: scrubEvent,
     beforeBreadcrumb: scrubBreadcrumb,
   };

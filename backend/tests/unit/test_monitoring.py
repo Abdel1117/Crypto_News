@@ -144,6 +144,24 @@ class TestErrorKey:
     def test_uses_the_log_template_not_its_arguments(self):
         assert error_key(smtp_failure(7, "a@b.fr")) == error_key(smtp_failure(8, "c@d.fr"))
 
+    def test_a_new_kind_of_failure_under_the_same_log_line_is_not_hidden(self):
+        # "Market poll failed" catches everything: a recurring error must not
+        # hide a new one for good.
+        other = smtp_failure()
+        other["exception"]["values"][0]["type"] = "KeyError"
+        assert error_key(other) != error_key(smtp_failure())
+
+    def test_uses_the_app_frame_not_the_library_one(self):
+        # Two database errors from two places in the app are two errors.
+        def db_error(function):
+            event = crash(where=function)
+            frames = event["exception"]["values"][0]["stacktrace"]["frames"]
+            frames[0]["in_app"] = True
+            frames.append({"module": "aiosqlite.core", "function": "_connection_worker_thread", "in_app": False})
+            return event
+
+        assert error_key(db_error("list_users")) != error_key(db_error("set_role"))
+
     def test_without_a_log_uses_the_type_and_the_place(self):
         assert error_key(crash("/a", "list_users")) == error_key(crash("/b?x=1", "list_users"))
         assert error_key(crash(where="list_users")) != error_key(crash(where="set_role"))
@@ -318,6 +336,56 @@ class TestInitSentry:
         urls = [b.get("data", {}).get("url") for b in event["breadcrumbs"]["values"]]
         assert "https://api.coingecko.com/api/v3/simple/price" in urls  # breadcrumbs are on
         assert "hc-ping.com" not in json.dumps(without_source(event))
+
+
+class TestNothingPersonalOnRealPaths:
+    """Paths the first review found: what the SDK collects around an error."""
+
+    async def test_database_queries_leave_no_parameters(self, sent):
+        from sqlalchemy import text
+        from sqlalchemy.ext.asyncio import create_async_engine
+
+        engine = create_async_engine("sqlite+aiosqlite://")
+        async with engine.begin() as conn:
+            await conn.execute(text("CREATE TABLE u (email TEXT UNIQUE, password TEXT)"))
+            await conn.execute(
+                text("INSERT INTO u VALUES (:e, :p)"), {"e": "zoe@example.com", "p": "$2b$12$hashhashhash"}
+            )
+            await conn.execute(text("SELECT * FROM u WHERE email = :e"), {"e": "zoe@example.com"})
+        await engine.dispose()
+        try:
+            raise RuntimeError("after some queries")
+        except RuntimeError:
+            logging.getLogger("app").exception("Login failed")
+        sent_text = everything_sent(sent)
+        assert "SELECT * FROM u" in sent_text  # the queries are there, without their values
+        assert "zoe@example.com" not in sent_text
+        assert "$2b$12$hashhashhash" not in sent_text
+
+    def test_the_access_log_line_is_not_sent(self, sent):
+        # uvicorn logs each request with the visitor's IP (from X-Forwarded-For
+        # in production) and the full query, encoded.
+        access = logging.getLogger("uvicorn.access")
+        level = access.level
+        access.setLevel(logging.INFO)
+        try:
+            access.info(
+                '%s - "%s %s HTTP/%s" %d',
+                "203.0.113.9:51234", "GET", "/admin/users?query=bob%40example.com", "1.1", 500,
+            )
+        finally:
+            access.setLevel(level)
+        try:
+            raise RuntimeError("admin search failed")
+        except RuntimeError:
+            logging.getLogger("app").exception("Search failed")
+        sent_text = everything_sent(sent)
+        assert "203.0.113.9" not in sent_text
+        assert "bob" not in sent_text
+
+    def test_percent_encoded_emails_are_masked_too(self):
+        event = scrub_event({"message": "no account for bob%40example.com"}, {})
+        assert event["message"] == "no account for [email]"
 
 
 def test_database_errors_hide_their_parameters():

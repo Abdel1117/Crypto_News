@@ -50,6 +50,35 @@ describe("scrubEvent", () => {
     expect(event.breadcrumbs).toEqual([{ category: "navigation", data: { from: "/a", to: "/b" } }]);
   });
 
+  // An error without a stack gets the page URL as its file name.
+  it("removes the token from stack frame file names", () => {
+    const event = scrubEvent({
+      exception: {
+        values: [
+          {
+            type: "Error",
+            stacktrace: {
+              frames: [
+                {
+                  filename: "https://crypto-explorer.fr/desabonnement?token=abc",
+                  abs_path: "https://crypto-explorer.fr/desabonnement?token=abc#x",
+                },
+                { filename: "app:///_next/static/chunks/main.js" },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(event.exception?.values?.[0].stacktrace?.frames).toEqual([
+      {
+        filename: "https://crypto-explorer.fr/desabonnement",
+        abs_path: "https://crypto-explorer.fr/desabonnement",
+      },
+      { filename: "app:///_next/static/chunks/main.js" },
+    ]);
+  });
+
   it("leaves an event without personal data as it was", () => {
     const event = {
       request: { url: "https://crypto-explorer.fr/blog" },
@@ -95,6 +124,17 @@ describe("scrubBreadcrumb", () => {
       [{ detail: "liste: [email]" }],
       null,
     ]);
+  });
+
+  // Buttons and links are labelled with people's names: the account menu, the
+  // team list, comment authors.
+  it("removes labels and titles from click breadcrumbs", () => {
+    expect(
+      scrubBreadcrumb({
+        category: "ui.click",
+        message: 'header > button.n-btn[aria-label="Menu du compte (Jean Dupont)"] > img[alt="Jean Dupont"][title="Profil"]',
+      })?.message,
+    ).toBe("header > button.n-btn[aria-label] > img[alt][title]");
   });
 
   it("leaves other breadcrumbs alone", () => {

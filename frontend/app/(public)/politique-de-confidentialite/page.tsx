@@ -89,8 +89,11 @@ export default function PolitiqueConfidentialitePage() {
             <li>
               <strong>Rapports d&apos;erreurs techniques</strong> : quand une
               page ou le serveur rencontre une erreur, son type, la page
-              concernée (sans ses paramètres) et votre navigateur, sans adresse
-              e-mail ni adresse IP, pour corriger les pannes.
+              concernée (sans ses paramètres), les dernières pages visitées et
+              les derniers clics avant l&apos;erreur, votre navigateur, sa langue
+              et son fuseau horaire, et parfois le numéro interne de votre
+              compte, sans adresse e-mail ni adresse IP, pour corriger les
+              pannes.
             </li>
           </ul>
         </LegalSection>
@@ -141,8 +144,8 @@ export default function PolitiqueConfidentialitePage() {
             </li>
           </ul>
           <p>
-            Le suivi des erreurs ne dépose ni cookie ni traceur, et ne lit rien
-            dans votre navigateur.
+            Le suivi des erreurs ne dépose ni cookie ni traceur, et
+            n&apos;enregistre rien dans votre navigateur.
           </p>
         </LegalSection>
 

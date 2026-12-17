@@ -14,9 +14,10 @@ from collections.abc import Callable
 from urllib.parse import urlsplit
 
 import sentry_sdk
-from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger_for_events
 
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# "@" or its URL encoding, "%40": the admin's account search sends one.
+EMAIL = re.compile(r"[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+")
 EMAIL_MASK = "[email]"
 HEARTBEAT_HOST = "hc-ping.com"
 
@@ -62,14 +63,19 @@ _limiter = OncePerWindow(RATE_LIMIT_SECONDS)
 def error_key(event: dict) -> str:
     """What makes two events the same error: the log line's template (not its
     arguments, such as an alert's id), else the exception's type and place."""
+    values = (event.get("exception") or {}).get("values") or []
+    last = values[-1] if values else {}
     template = (event.get("logentry") or {}).get("message")
     if template:
-        return f"log:{event.get('logger')}:{template}"
-    values = (event.get("exception") or {}).get("values") or []
+        # With the exception's type: a log line that catches everything must
+        # not let one recurring error hide a new one.
+        return f"log:{event.get('logger')}:{template}:{last.get('type')}"
     if values:
-        last = values[-1]
+        # The last frame of the app's own code: the last frame of all is often
+        # a library's, the same for every database error, say.
         frames = (last.get("stacktrace") or {}).get("frames") or [{}]
-        return f"exception:{last.get('type')}:{frames[-1].get('module')}:{frames[-1].get('function')}"
+        place = next((f for f in reversed(frames) if f.get("in_app")), frames[-1])
+        return f"exception:{last.get('type')}:{place.get('module')}:{place.get('function')}"
     return f"message:{event.get('message')}"
 
 
@@ -104,6 +110,10 @@ def scrub_breadcrumb(crumb: dict, _hint: dict) -> dict | None:
         data["url"] = strip_query(data["url"])
         data.pop("http.query", None)
         data.pop("http.fragment", None)
+    if isinstance(data, dict):
+        # The values of an SQL query (emails, password hashes): turned off in
+        # init_sentry, removed here again in case a default changes.
+        data.pop("db.params", None)
     if "message" in crumb:
         crumb["message"] = mask_emails(crumb["message"])
     return crumb
@@ -118,6 +128,12 @@ def init_sentry(dsn: str, environment: str, transport=None) -> bool:
     """
     if not dsn:
         return False
+    # uvicorn's line for each request holds the visitor's IP (taken from
+    # X-Forwarded-For in production) and the full query; httpx's names the
+    # URLs it calls, Healthchecks.io's secret ones included. Neither may become
+    # a breadcrumb.
+    for name in ("uvicorn.access", "httpx"):
+        ignore_logger_for_events(name)
     sentry_sdk.init(
         dsn=dsn,
         environment=environment,
@@ -132,6 +148,8 @@ def init_sentry(dsn: str, environment: str, transport=None) -> bool:
             "http_headers": {"request": {"mode": "off"}},
             "url_query_params": {"mode": "off"},
             "user_info": False,
+            # SQL queries are kept as breadcrumbs, but not their values.
+            "database_query_data": False,
         },
         max_request_body_size="never",
         before_send=scrub_event,
