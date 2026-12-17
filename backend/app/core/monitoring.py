@@ -7,10 +7,14 @@ duplicate value), a query string, and the Healthchecks.io addresses, which
 whoever knows can use to send false signals.
 """
 
+import logging
 import re
 import time
 from collections.abc import Callable
 from urllib.parse import urlsplit
+
+import sentry_sdk
+from sentry_sdk.integrations.logging import LoggingIntegration
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 EMAIL_MASK = "[email]"
@@ -103,3 +107,34 @@ def scrub_breadcrumb(crumb: dict, _hint: dict) -> dict | None:
     if "message" in crumb:
         crumb["message"] = mask_emails(crumb["message"])
     return crumb
+
+
+def init_sentry(dsn: str, environment: str, transport=None) -> bool:
+    """Starts error reporting; without a DSN, does nothing and returns False.
+
+    Errors only: no tracing, no logs, no profiling. Nothing about the request
+    is collected but its method and its URL (without its query), and no local
+    variables, which hold passwords at sign-up.
+    """
+    if not dsn:
+        return False
+    sentry_sdk.init(
+        dsn=dsn,
+        environment=environment,
+        transport=transport,
+        # The loops report their failures with logger.exception: since SDK 3,
+        # log records only become errors when asked.
+        integrations=[LoggingIntegration(event_level=logging.ERROR)],
+        data_collection={
+            "stack_frame_variables": False,
+            "http_bodies": [],
+            "cookies": {"mode": "off"},
+            "http_headers": {"request": {"mode": "off"}},
+            "url_query_params": {"mode": "off"},
+            "user_info": False,
+        },
+        max_request_body_size="never",
+        before_send=scrub_event,
+        before_breadcrumb=scrub_breadcrumb,
+    )
+    return True

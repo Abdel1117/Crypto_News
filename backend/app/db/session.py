@@ -29,7 +29,9 @@ def get_database_url() -> str:
 
 
 DATABASE_URL = get_database_url()
-engine = create_async_engine(DATABASE_URL, echo=False, future=True)
+# hide_parameters: a database error quotes its statement, and would otherwise
+# quote its values too (an email, a password hash) in the logs and in Sentry.
+engine = create_async_engine(DATABASE_URL, echo=False, future=True, hide_parameters=True)
 async_session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
 
 

@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     HEALTHCHECK_PRICE_SCHEDULES_URL: str = ""
     HEALTHCHECK_SNAPSHOTS_URL: str = ""
     HEALTHCHECK_BACKUP_URL: str = ""
+    # Where API errors are reported (Sentry project crypto-explorer-api). Empty:
+    # nothing is reported.
+    SENTRY_DSN: str = ""
 
     model_config = {"extra": "ignore"}
 
@@ -69,6 +72,7 @@ class Settings(BaseSettings):
             "HEALTHCHECK_PRICE_SCHEDULES_URL",
             "HEALTHCHECK_SNAPSHOTS_URL",
             "HEALTHCHECK_BACKUP_URL",
+            "SENTRY_DSN",
         )
         return [name for name in names if not getattr(self, name)]
 

@@ -1,12 +1,20 @@
 """What leaves for Sentry: never an email address, a token or a heartbeat address."""
 
+import json
+import logging
+
+import httpx
 import pytest
+import sentry_sdk
+from fastapi import FastAPI, HTTPException
+from sentry_sdk.transport import Transport
 
 from app.core import monitoring
 from app.core.monitoring import (
     RATE_LIMIT_SECONDS,
     OncePerWindow,
     error_key,
+    init_sentry,
     scrub_breadcrumb,
     scrub_event,
 )
@@ -177,3 +185,142 @@ class TestScrubBreadcrumb:
             "category": "app.services",
             "message": "Price alerts skipped this round",
         }
+
+
+# ---------- the SDK itself, with a transport that keeps what it would send ----------
+
+DSN = "https://public@o1.ingest.de.sentry.io/1"
+
+
+class Captured(Transport):
+    events: list[dict] = []
+
+    def capture_envelope(self, envelope):
+        for item in envelope.items:
+            if item.headers.get("type") == "event":
+                Captured.events.append(item.payload.json)
+
+
+@pytest.fixture
+def sent():
+    """Sentry started as in production; what it would send. Stopped afterwards,
+    so that no other test reports anything."""
+    Captured.events = []
+    assert init_sentry(DSN, "production", transport=Captured)
+    yield Captured.events
+    sentry_sdk.get_client().close()
+    sentry_sdk.get_global_scope().set_client(None)
+
+
+def flushed(events):
+    sentry_sdk.flush()
+    return events
+
+
+SOURCE_LINES = ("pre_context", "context_line", "post_context")
+
+
+def without_source(value):
+    """Sentry attaches the source lines around each frame: here they are this
+    test file, which writes the very values it looks for."""
+    if isinstance(value, dict):
+        return {k: without_source(v) for k, v in value.items() if k not in SOURCE_LINES}
+    if isinstance(value, list):
+        return [without_source(v) for v in value]
+    return value
+
+
+def everything_sent(events) -> str:
+    return json.dumps(without_source(flushed(events)))
+
+
+def make_app() -> FastAPI:
+    app = FastAPI()
+
+    @app.post("/signup")
+    async def signup(payload: dict):
+        password = payload["password"]  # a local variable worth hiding
+        raise RuntimeError(f"cannot sign up {payload['email']} ({len(password)})")
+
+    @app.get("/missing")
+    async def missing():
+        raise HTTPException(404, "Not found")
+
+    return app
+
+
+async def call(method, path, **kwargs):
+    transport = httpx.ASGITransport(app=make_app(), raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="https://crypto-explorer.fr") as client:
+        return await client.request(method, path, **kwargs)
+
+
+class TestInitSentry:
+    def test_no_dsn_starts_nothing(self):
+        assert init_sentry("", "production") is False
+        assert sentry_sdk.is_initialized() is False
+
+    def test_logger_exception_becomes_one_error(self, sent):
+        try:
+            raise OSError("SMTP down")
+        except OSError:
+            logging.getLogger("app.services.alerts.price_alert_service").exception(
+                "Price alert %s could not be emailed", 7
+            )
+        [event] = flushed(sent)
+        assert event["logger"] == "app.services.alerts.price_alert_service"
+        assert event["environment"] == "production"
+
+    def test_logger_warning_sends_nothing(self, sent):
+        logging.getLogger("app.services.alerts").warning("Price alerts skipped this round")
+        assert flushed(sent) == []
+
+    async def test_a_500_is_reported_without_request_data(self, sent):
+        res = await call(
+            "POST",
+            "/signup?ref=newsletter",
+            json={"email": "gina@example.com", "password": "hunter2"},
+            headers={"Authorization": "Bearer abc", "Cookie": "refresh=xyz", "X-Forwarded-For": "1.2.3.4"},
+        )
+        assert res.status_code == 500
+        [event] = flushed(sent)
+        request = event["request"]
+        assert request["url"] == "https://crypto-explorer.fr/signup"
+        assert {"headers", "cookies", "data", "query_string", "env"} & {k for k, v in request.items() if v} == set()
+        assert "user" not in event
+        frames = event["exception"]["values"][-1]["stacktrace"]["frames"]
+        assert [f for f in frames if f.get("vars")] == []
+        for secret in ("hunter2", "gina@example.com", "Bearer abc", "refresh=xyz", "1.2.3.4", "newsletter"):
+            assert secret not in json.dumps({k: v for k, v in event.items() if k != "exception"}), secret
+        assert event["exception"]["values"][-1]["value"] == "cannot sign up [email] (7)"
+
+    async def test_an_http_404_is_not_reported(self, sent):
+        assert (await call("GET", "/missing")).status_code == 404
+        assert flushed(sent) == []
+
+    def test_an_email_in_an_smtp_error_is_masked(self, sent):
+        try:
+            raise OSError("(550, 'Mailbox unavailable', 'carol@example.com')")
+        except OSError:
+            logging.getLogger("app.services").exception("Scheduled price email for user %s could not be sent", 3)
+        assert "carol@example.com" not in everything_sent(sent)
+
+    async def test_heartbeat_requests_leave_no_trace(self, sent):
+        network = httpx.MockTransport(lambda request: httpx.Response(200))
+        async with httpx.AsyncClient(transport=network) as client:
+            await client.get("https://hc-ping.com/11111111-2222-3333-4444-555555555555")
+            await client.get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin")
+        try:
+            raise RuntimeError("after a heartbeat")
+        except RuntimeError:
+            logging.getLogger("app").exception("Market poll failed")
+        [event] = flushed(sent)
+        urls = [b.get("data", {}).get("url") for b in event["breadcrumbs"]["values"]]
+        assert "https://api.coingecko.com/api/v3/simple/price" in urls  # breadcrumbs are on
+        assert "hc-ping.com" not in json.dumps(without_source(event))
+
+
+def test_database_errors_hide_their_parameters():
+    from app.db.session import engine
+
+    assert engine.sync_engine.hide_parameters is True
