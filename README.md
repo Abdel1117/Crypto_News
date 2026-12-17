@@ -182,7 +182,7 @@ En local, le navigateur appelle directement l'API sur le port 4000.
 | **CircleCI** | Tests et déploiement |
 | **SonarCloud** | Analyse de la qualité du code sur `dev` |
 | **Let's Encrypt** | Certificats HTTPS |
-| **Sentry** | Surveillance du site depuis l'extérieur |
+| **Sentry** | Surveillance du site depuis l'extérieur et suivi des erreurs |
 | **Healthchecks.io** | Surveillance des tâches de fond et des sauvegardes |
 
 ---
@@ -335,11 +335,14 @@ Au démarrage, le backend applique les migrations puis crée les tables manquant
 | `BACKUP_DIR` | `.env` | Facultative, production. Dossier des sauvegardes sur le serveur : `/var/backups/crypto-explorer` par défaut (voir [Sauvegardes](#sauvegardes)). |
 | `BACKUP_KEEP_DAYS` | `.env` | Facultative, production. Nombre de jours de conservation des sauvegardes : 14 par défaut. |
 | `SIM_SNAPSHOT_INTERVAL` | `.env` | Facultative. Secondes entre deux enregistrements de la valeur des portefeuilles : 3600 par défaut, 0 pour désactiver. |
+| `SENTRY_DSN` | `.env` | Facultative, production. Adresse du projet Sentry `crypto-explorer-api`, où l'API envoie ses erreurs (voir [Suivi des erreurs](#suivi-des-erreurs)). Sans elle, rien n'est envoyé. Les tests l'ignorent toujours. |
 | `HEALTHCHECK_PRICE_ALERTS_URL`, `HEALTHCHECK_PRICE_SCHEDULES_URL`, `HEALTHCHECK_SNAPSHOTS_URL`, `HEALTHCHECK_BACKUP_URL` | `.env` | Facultatives, production. Adresses données par Healthchecks.io, une par tâche (voir [Surveillance](#surveillance)). Sans adresse, la tâche n'est pas surveillée. Ne pas les publier : qui les connaît peut envoyer de faux signaux. |
 | `NEXT_PUBLIC_API_BACK_END` | `frontend/.env` | URL de l'API vue par le navigateur. |
 | `API_INTERNAL_URL` | `docker-compose-*.yml` | URL de l'API vue par le serveur Next (pages du blog), déjà réglée sur `http://backend:${PORT_BACK}`. Sans Docker, `NEXT_PUBLIC_API_BACK_END` sert de valeur par défaut. |
 | `NEXT_PUBLIC_WS_BACK_END` | `frontend/.env` | URL du WebSocket vue par le navigateur. |
 | `NEXT_PUBLIC_APP_URL` | `frontend/.env` | Facultative. URL publique du site pour les métadonnées : `http://localhost:3000` par défaut. |
+| `NEXT_PUBLIC_SENTRY_DSN` | `frontend/.env` | Facultative, production. Adresse du projet Sentry `crypto-explorer-web`, pour les erreurs du navigateur et du serveur Next. Lue au build. |
+| `SENTRY_AUTH_TOKEN` | `frontend/.env` | Facultative, serveur seulement. Jeton qui envoie les source maps à Sentry pendant le build, pour des erreurs lisibles. Ne jamais le committer. |
 | `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` | `frontend/.env` | Facultative. Domaine Plausible. Sans lui, aucune mesure d'audience. |
 
 ### Lancer sans Docker
@@ -593,6 +596,24 @@ Les périodes correspondent aux intervalles par défaut : si vous changez `PRICE
 Au démarrage en production, le backend liste dans ses logs les variables de surveillance qui manquent.
 
 Les logs des conteneurs sont limités à 30 Mo par service. Pour les lire : `docker compose -f docker-compose-prod.yml logs --tail 100 backend`.
+
+### Suivi des erreurs
+
+Les erreurs de l'API, du navigateur et du serveur Next arrivent dans Sentry, regroupées, avec la ligne de code en cause. Une nouvelle erreur envoie un e-mail.
+
+- **Seulement les erreurs :** ni suivi des performances, ni enregistrement des sessions, ni logs.
+- **Pas de données personnelles :** ni en-têtes, ni cookies, ni contenu des formulaires, ni adresse IP, ni paramètres d'URL (les liens reçus par e-mail portent un jeton). Les adresses e-mail présentes dans un message d'erreur sont remplacées par `[email]`. Le filtre est dans [`monitoring.py`](backend/app/core/monitoring.py) et [`scrub.ts`](frontend/app/lib/monitoring/scrub.ts).
+- **Une même erreur de l'API est envoyée au plus une fois par heure,** pour ne pas épuiser les 5 000 erreurs par mois de l'offre gratuite.
+- **Rien n'est déposé dans le navigateur :** le suivi ne demande donc pas de consentement. Il est décrit dans la politique de confidentialité.
+
+Mise en place, sur le serveur :
+
+1. Lire les deux adresses (DSN) dans Sentry, dans les réglages de chaque projet (**Client Keys (DSN)**), ou avec `sentry dsn list none-zcz/crypto-explorer-api` et `sentry dsn list none-zcz/crypto-explorer-web`.
+2. Créer un jeton d'organisation dans Sentry (**Settings > Developer Settings > Organization Tokens**).
+3. Ajouter `SENTRY_DSN` dans `.env`, puis `NEXT_PUBLIC_SENTRY_DSN` et `SENTRY_AUTH_TOKEN` dans `frontend/.env`.
+4. Reconstruire et relancer : `docker compose -f docker-compose-prod.yml up -d --build`, puis `docker compose -f docker-compose-prod.yml restart nginx`.
+
+Sans `SENTRY_AUTH_TOKEN`, le site fonctionne, mais les erreurs du navigateur montrent du code minifié, illisible.
 
 ---
 
