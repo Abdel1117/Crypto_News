@@ -16,8 +16,10 @@ from urllib.parse import urlsplit
 import sentry_sdk
 from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger_for_events
 
-# "@" or its URL encoding, "%40": the admin's account search sends one.
-EMAIL = re.compile(r"[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+")
+# "@" or its URL encoding, "%40": the admin's account search sends one. Each
+# part is bounded (to the lengths an address allows), or the pattern would
+# backtrack over a long message without an address, for seconds.
+EMAIL = re.compile(r"[\w.+-]{1,64}(?:@|%40)[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}")
 EMAIL_MASK = "[email]"
 HEARTBEAT_HOST = "hc-ping.com"
 

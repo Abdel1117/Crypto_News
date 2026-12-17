@@ -392,3 +392,14 @@ def test_database_errors_hide_their_parameters():
     from app.db.session import engine
 
     assert engine.sync_engine.hide_parameters is True
+
+
+def test_a_long_message_without_an_email_is_scrubbed_quickly():
+    # A long SQL error, say: the pattern must not backtrack over it (it took
+    # seconds before its parts were bounded).
+    import time
+
+    message = "a" * 40_000
+    start = time.perf_counter()
+    assert scrub_event({"message": message}, {})["message"] == message
+    assert time.perf_counter() - start < 1
