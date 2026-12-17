@@ -40,3 +40,18 @@ prune 'media-*.tar.gz'
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) backup ok: $(basename "$db_file")" \
   "($(du -h "$db_file" | cut -f1)), $(basename "$media_file")" \
   "($(du -h "$media_file" | cut -f1))"
+
+# Tells Healthchecks.io that this backup worked: an email goes out when the
+# signal stops coming. Tried three times, since the next chance is a day away. The
+# backup is done, so a failure here is only logged, without the address: whoever
+# knows it can send false signals.
+heartbeat() {
+  for pause in 5 5 0; do
+    wget -q -T 10 -O /dev/null "$HEALTHCHECK_BACKUP_URL" 2> /dev/null && return
+    sleep "$pause"
+  done
+  return 1
+}
+if [ -n "${HEALTHCHECK_BACKUP_URL:-}" ]; then
+  heartbeat || echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) heartbeat FAILED" >&2
+fi

@@ -1,6 +1,7 @@
 import { authFetchJson, type ThunkTools } from "../auth/authFetch";
 import type { Role } from "../features/auth/authSlice";
 import { fetchJson } from "./fetchJson";
+import { serverApi } from "./serverApi";
 
 const API = process.env.NEXT_PUBLIC_API_BACK_END;
 
@@ -96,14 +97,6 @@ export function imageFileProblem(file: File): string | null {
 }
 
 // ---------- server side (pages rendered by Next) ----------
-
-/**
- * Inside Docker the browser URL (/api) means nothing to the Next server: it
- * calls the backend container directly when API_INTERNAL_URL is set.
- */
-function serverApi(): string {
-  return process.env.API_INTERNAL_URL || API || "";
-}
 
 /** Public data, cached one minute by Next: a new article shows within 60 s. */
 const CACHED: RequestInit = { next: { revalidate: 60 } } as RequestInit;

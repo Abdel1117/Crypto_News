@@ -1,16 +1,22 @@
+import asyncio
 from decimal import Decimal
+from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
 from app.models.simulation import SimSnapshot
 from app.models.user import User
 from app.repositories.simulation.simulation_sql_repo import SQLSimulationRepository
 from app.schemas.simulation import PortfolioCreate, PortfolioUpdate, TradeCreate
-from app.services.simulation.simulation_service import SimulationError, SimulationService
+from app.services.simulation.simulation_service import (
+    SimulationError,
+    SimulationService,
+    snapshot_loop,
+)
 
 
 class FakeMarket:
@@ -299,3 +305,76 @@ class TestQuotes:
         with pytest.raises(SimulationError) as exc:
             await service.quotes(user_id)
         assert exc.value.status_code == 404
+
+
+class TestSnapshotRound:
+    """What the loop reads to know whether the snapshots were recorded."""
+
+    async def second_portfolio(self, service, session):
+        other = User(full_name="Other", email="other@example.com")
+        session.add(other)
+        await session.commit()
+        await session.refresh(other)
+        await service.create(other.id, create())
+
+    async def test_no_portfolio_is_fine(self, service):
+        assert await service.snapshot_all() == 0
+        assert service.round_failed is False
+
+    async def test_a_recorded_snapshot_is_fine(self, service, user_id):
+        await service.create(user_id, create())
+        assert await service.snapshot_all() == 1
+        assert service.round_failed is False
+
+    async def test_no_snapshot_at_all_then_one(self, service, user_id, monkeypatch):
+        await service.create(user_id, create())
+        with monkeypatch.context() as broken:
+            broken.setattr(service, "record_snapshot", AsyncMock(side_effect=RuntimeError("down")))
+            assert await service.snapshot_all() == 0
+            assert service.round_failed is True
+        assert await service.snapshot_all() == 1
+        assert service.round_failed is False
+
+    async def test_one_recorded_out_of_two_is_enough(self, service, session, user_id, monkeypatch):
+        await service.create(user_id, create())
+        await self.second_portfolio(service, session)
+        monkeypatch.setattr(
+            service, "record_snapshot", AsyncMock(side_effect=[RuntimeError("down"), None])
+        )
+        assert await service.snapshot_all() == 1
+        assert service.round_failed is False
+
+
+HEARTBEAT = "https://hc.test/snapshots"
+
+
+class TestSnapshotLoop:
+    @pytest.fixture
+    def ping(self, monkeypatch):
+        ping = AsyncMock()
+        monkeypatch.setattr("app.services.simulation.simulation_service.ping", ping)
+        return ping
+
+    async def run_one_round(self, session, market):
+        """The sleep after the first round stops the loop; returns how long it was."""
+        sleep = AsyncMock(side_effect=asyncio.CancelledError)
+        factory = async_sessionmaker(session.bind, expire_on_commit=False, class_=AsyncSession)
+        with patch("app.services.simulation.simulation_service.asyncio.sleep", sleep):
+            with pytest.raises(asyncio.CancelledError):
+                await snapshot_loop(factory, lambda: market, 3600, heartbeat_url=HEARTBEAT)
+        return sleep.await_args.args[0]
+
+    async def test_a_good_round_sends_the_heartbeat_then_waits(self, session, market, ping):
+        assert await self.run_one_round(session, market) == 3600
+        ping.assert_awaited_once_with(HEARTBEAT)
+
+    async def test_a_failed_round_stays_silent(self, session, service, market, user_id, ping):
+        await service.create(user_id, create())
+        with patch.object(SimulationService, "record_snapshot", side_effect=RuntimeError("down")):
+            await self.run_one_round(session, market)
+        ping.assert_not_awaited()
+
+    async def test_a_crashed_round_stays_silent(self, session, market, ping):
+        with patch.object(SimulationService, "snapshot_all", side_effect=RuntimeError("down")):
+            assert await self.run_one_round(session, market) == 3600
+        ping.assert_not_awaited()

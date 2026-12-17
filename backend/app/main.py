@@ -68,6 +68,11 @@ app.add_middleware(
 async def on_startup() -> None:
     await init_db()
     Path(settings.MEDIA_DIR).mkdir(parents=True, exist_ok=True)
+    if settings.ENV == "production" and settings.MISSING_MONITORING:
+        logger.warning(
+            "Monitoring is off, variables not set: %s",
+            ", ".join(settings.MISSING_MONITORING),
+        )
     if settings.SIM_SNAPSHOT_INTERVAL > 0:
         # Records each simulated portfolio's daily value, for the chart and
         # the risk stats, even on days its owner doesn't visit.
@@ -76,28 +81,38 @@ async def on_startup() -> None:
                 async_session,
                 lambda: MarketService(CoinGeckoClient()),
                 settings.SIM_SNAPSHOT_INTERVAL,
+                heartbeat_url=settings.HEALTHCHECK_SNAPSHOTS_URL,
             )
         )
         _background_tasks.add(task)
 
     # Both loops send emails: without SMTP, neither starts.
     email_loops = [
-        (price_alert_loop, settings.PRICE_ALERT_INTERVAL),
-        (price_schedule_loop, settings.PRICE_SCHEDULE_INTERVAL),
+        (
+            price_alert_loop,
+            settings.PRICE_ALERT_INTERVAL,
+            settings.HEALTHCHECK_PRICE_ALERTS_URL,
+        ),
+        (
+            price_schedule_loop,
+            settings.PRICE_SCHEDULE_INTERVAL,
+            settings.HEALTHCHECK_PRICE_SCHEDULES_URL,
+        ),
     ]
-    wanted = [(loop, interval) for loop, interval in email_loops if interval > 0]
+    wanted = [entry for entry in email_loops if entry[1] > 0]
     if wanted and not settings.EMAIL_ENABLED:
         logger.warning(
             "Price alerts and scheduled emails are off: SMTP_HOST and SMTP_USER are not set"
         )
     else:
-        for loop, interval in wanted:
+        for loop, interval, heartbeat_url in wanted:
             task = asyncio.create_task(
                 loop(
                     async_session,
                     lambda: MarketService(CoinGeckoClient()),
                     build_email_sender,
                     interval,
+                    heartbeat_url=heartbeat_url,
                 )
             )
             _background_tasks.add(task)
