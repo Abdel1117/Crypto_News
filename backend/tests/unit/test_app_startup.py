@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, call, patch
 
 import pytest
 from fastapi import FastAPI
@@ -87,3 +87,40 @@ class TestApiDocs:
 
     def test_the_app_uses_its_environment(self):
         assert main.app.docs_url == ("/docs" if settings.ENV == "development" else None)
+
+
+class TestMissingMonitoring:
+    """A forgotten variable must not pass for a working surveillance."""
+
+    VARIABLES = (
+        "HEALTHCHECK_PRICE_ALERTS_URL",
+        "HEALTHCHECK_PRICE_SCHEDULES_URL",
+        "HEALTHCHECK_SNAPSHOTS_URL",
+        "HEALTHCHECK_BACKUP_URL",
+    )
+
+    async def warnings(self, monkeypatch, started, env, configured):
+        configure(monkeypatch)  # email is on: its own warning stays out of the way
+        monkeypatch.setattr(settings, "ENV", env)
+        for name in self.VARIABLES:
+            monkeypatch.setattr(settings, name, "https://hc.test/x" if name in configured else "")
+        with patch.object(main.logger, "warning") as warning:
+            await started()
+        return warning.call_args_list
+
+    async def test_production_lists_what_is_not_set(self, monkeypatch, started):
+        calls = await self.warnings(
+            monkeypatch, started, "production", ["HEALTHCHECK_SNAPSHOTS_URL"]
+        )
+        assert calls == [
+            call(
+                "Monitoring is off, variables not set: %s",
+                "HEALTHCHECK_PRICE_ALERTS_URL, HEALTHCHECK_PRICE_SCHEDULES_URL, HEALTHCHECK_BACKUP_URL",
+            )
+        ]
+
+    async def test_production_with_everything_set_says_nothing(self, monkeypatch, started):
+        assert await self.warnings(monkeypatch, started, "production", self.VARIABLES) == []
+
+    async def test_development_says_nothing(self, monkeypatch, started):
+        assert await self.warnings(monkeypatch, started, "development", []) == []

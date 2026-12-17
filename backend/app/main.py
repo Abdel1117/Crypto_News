@@ -68,6 +68,11 @@ app.add_middleware(
 async def on_startup() -> None:
     await init_db()
     Path(settings.MEDIA_DIR).mkdir(parents=True, exist_ok=True)
+    if settings.ENV == "production" and settings.MISSING_MONITORING:
+        logger.warning(
+            "Monitoring is off, variables not set: %s",
+            ", ".join(settings.MISSING_MONITORING),
+        )
     if settings.SIM_SNAPSHOT_INTERVAL > 0:
         # Records each simulated portfolio's daily value, for the chart and
         # the risk stats, even on days its owner doesn't visit.
