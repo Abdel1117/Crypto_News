@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
 import { StatusScreen } from "./ui/StatusScreen/StatusScreen";
 import { ArrowsClockwiseIcon } from "./ui/NocturneIcons/NocturneIcons";
@@ -14,6 +15,7 @@ export default function ErrorPage({
 }>) {
   useEffect(() => {
     console.error(error);
+    Sentry.captureException(error);
   }, [error]);
 
   return (

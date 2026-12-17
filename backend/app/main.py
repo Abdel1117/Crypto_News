@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from app.controllers import api_router
 from app.core.config import settings
 from app.core.jwt_config import JWT_SECRET_KEY, check_jwt_secret
+from app.core.monitoring import init_sentry
 from app.clients.coingecko_client import CoinGeckoClient
 from app.db.session import async_session, init_db
 from app.services.alerts.price_alert_service import price_alert_loop
@@ -21,6 +22,8 @@ from app.services.market_service import MarketService
 from app.services.simulation.simulation_service import snapshot_loop
 
 check_jwt_secret(os.getenv("ENV"), JWT_SECRET_KEY)
+# Before the app exists, so that Sentry hooks into FastAPI from the start.
+init_sentry(settings.SENTRY_DSN, settings.ENV)
 
 logger = logging.getLogger(__name__)
 
