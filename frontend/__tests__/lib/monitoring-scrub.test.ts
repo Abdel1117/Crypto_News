@@ -78,6 +78,25 @@ describe("scrubBreadcrumb", () => {
     ).toEqual({ category: "console", message: "Envoi à [email]", data: { arguments: ["[email]", 3] } });
   });
 
+  // error.tsx logs the error: the console breadcrumb holds it as an object.
+  it("masks emails inside objects logged to the console", () => {
+    const crumb = scrubBreadcrumb({
+      category: "console",
+      data: {
+        arguments: [
+          { message: "Refus pour eve@example.com", stack: "Error: Refus pour eve@example.com\n    at f" },
+          [{ detail: "liste: fred@example.com" }],
+          null,
+        ],
+      },
+    });
+    expect(crumb?.data?.arguments).toEqual([
+      { message: "Refus pour [email]", stack: "Error: Refus pour [email]\n    at f" },
+      [{ detail: "liste: [email]" }],
+      null,
+    ]);
+  });
+
   it("leaves other breadcrumbs alone", () => {
     const crumb = { category: "ui.click", message: "button.n-btn" };
     expect(scrubBreadcrumb({ ...crumb })).toEqual(crumb);

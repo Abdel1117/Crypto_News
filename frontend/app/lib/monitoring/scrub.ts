@@ -29,6 +29,19 @@ function maskEmails<T>(value: T): T {
   return (typeof value === "string" ? value.replace(EMAIL, EMAIL_MASK) : value) as T;
 }
 
+/** maskEmails through arrays and plain objects, such as an Error logged to the
+ * console, which the breadcrumb holds as { message, stack }. */
+function maskEmailsDeep(value: unknown, depth = 0): unknown {
+  if (depth > 5) return value;
+  if (Array.isArray(value)) return value.map((item) => maskEmailsDeep(item, depth + 1));
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, maskEmailsDeep(item, depth + 1)]),
+    );
+  }
+  return maskEmails(value);
+}
+
 /** The URL without what follows "?" or "#". */
 export function stripQuery(url: string): string {
   return url.split("#", 1)[0].split("?", 1)[0];
@@ -42,7 +55,7 @@ export function scrubBreadcrumb<T extends ScrubbableBreadcrumb>(crumb: T): T | n
       if (typeof data[key] === "string") data[key] = stripQuery(data[key]);
     }
     // What the page logged to the console.
-    if (Array.isArray(data.arguments)) data.arguments = data.arguments.map(maskEmails);
+    if (Array.isArray(data.arguments)) data.arguments = maskEmailsDeep(data.arguments);
   }
   return crumb;
 }
