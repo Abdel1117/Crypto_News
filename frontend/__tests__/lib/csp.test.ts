@@ -80,3 +80,23 @@ describe("createNonce", () => {
     expect([...nonces][0]).toMatch(/^[A-Za-z0-9+/=]{20,}$/);
   });
 });
+
+describe("buildCsp and Sentry", () => {
+  it("lets the page send errors to the DSN's host only", () => {
+    const connect = parse(
+      buildCsp({ ...PROD, sentryDsn: "https://public@o1.ingest.de.sentry.io/2" }),
+    )["connect-src"];
+    expect(connect).toContain("https://o1.ingest.de.sentry.io");
+    expect(connect.filter((source) => source.includes("sentry"))).toEqual([
+      "https://o1.ingest.de.sentry.io",
+    ]);
+  });
+
+  it("adds nothing for Sentry without a DSN, or with one that isn't a URL", () => {
+    for (const sentryDsn of [undefined, "", "not a url"]) {
+      const policy = buildCsp({ ...PROD, sentryDsn });
+      expect(policy).not.toContain("sentry");
+      expect(policy).toBe(buildCsp(PROD));
+    }
+  });
+});

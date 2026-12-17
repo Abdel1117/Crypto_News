@@ -13,6 +13,7 @@ export function proxy(request: NextRequest) {
     isDev: process.env.NODE_ENV === "development",
     apiUrl: process.env.NEXT_PUBLIC_API_BACK_END,
     wsUrl: process.env.NEXT_PUBLIC_WS_BACK_END,
+    sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   });
 
   const requestHeaders = new Headers(request.headers);
