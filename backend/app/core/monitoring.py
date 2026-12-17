@@ -1,0 +1,105 @@
+"""What the API sends to Sentry, and what it never sends.
+
+Sentry is told to collect neither request data nor local variables (see
+init_sentry). What can still slip through is filtered here: an email address in
+an error message (an SMTP refusal quotes the recipient, a database error the
+duplicate value), a query string, and the Healthchecks.io addresses, which
+whoever knows can use to send false signals.
+"""
+
+import re
+import time
+from collections.abc import Callable
+from urllib.parse import urlsplit
+
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+EMAIL_MASK = "[email]"
+HEARTBEAT_HOST = "hc-ping.com"
+
+# An alert to an address the SMTP server refuses fails again every 10 minutes:
+# the same error is sent once an hour at most, so it can't use up the free
+# plan's 5,000 errors a month on its own.
+RATE_LIMIT_SECONDS = 3600
+
+
+def mask_emails(value):
+    return EMAIL.sub(EMAIL_MASK, value) if isinstance(value, str) else value
+
+
+def strip_query(url: str) -> str:
+    """The URL without what follows "?" or "#": email links carry a token there."""
+    return url.split("#", 1)[0].split("?", 1)[0]
+
+
+class OncePerWindow:
+    """Lets each key through once per `seconds`."""
+
+    def __init__(self, seconds: float, clock: Callable[[], float] = time.monotonic) -> None:
+        self.seconds = seconds
+        self.clock = clock
+        self._last: dict[str, float] = {}
+
+    def __len__(self) -> int:
+        return len(self._last)
+
+    def allows(self, key: str) -> bool:
+        now = self.clock()
+        # Forget what can't block anything any more, so the dict stays small.
+        self._last = {k: t for k, t in self._last.items() if now - t < self.seconds}
+        if key in self._last:
+            return False
+        self._last[key] = now
+        return True
+
+
+_limiter = OncePerWindow(RATE_LIMIT_SECONDS)
+
+
+def error_key(event: dict) -> str:
+    """What makes two events the same error: the log line's template (not its
+    arguments, such as an alert's id), else the exception's type and place."""
+    template = (event.get("logentry") or {}).get("message")
+    if template:
+        return f"log:{event.get('logger')}:{template}"
+    values = (event.get("exception") or {}).get("values") or []
+    if values:
+        last = values[-1]
+        frames = (last.get("stacktrace") or {}).get("frames") or [{}]
+        return f"exception:{last.get('type')}:{frames[-1].get('module')}:{frames[-1].get('function')}"
+    return f"message:{event.get('message')}"
+
+
+def scrub_event(event: dict, _hint: dict) -> dict | None:
+    """Sentry's before_send: masks what is personal, and drops an error already
+    sent within the hour."""
+    for value in (event.get("exception") or {}).get("values") or []:
+        value["value"] = mask_emails(value.get("value"))
+    logentry = event.get("logentry")
+    if logentry:
+        for field in ("message", "formatted"):
+            if field in logentry:
+                logentry[field] = mask_emails(logentry[field])
+        if isinstance(logentry.get("params"), list):
+            logentry["params"] = [mask_emails(p) for p in logentry["params"]]
+    if "message" in event:
+        event["message"] = mask_emails(event["message"])
+    request = event.get("request")
+    if request and request.get("url"):
+        request["url"] = strip_query(request["url"])
+    if not _limiter.allows(error_key(event)):
+        return None
+    return event
+
+
+def scrub_breadcrumb(crumb: dict, _hint: dict) -> dict | None:
+    """Sentry's before_breadcrumb: the trail of what happened before an error."""
+    data = crumb.get("data")
+    if isinstance(data, dict) and isinstance(data.get("url"), str):
+        if urlsplit(data["url"]).hostname == HEARTBEAT_HOST:
+            return None
+        data["url"] = strip_query(data["url"])
+        data.pop("http.query", None)
+        data.pop("http.fragment", None)
+    if "message" in crumb:
+        crumb["message"] = mask_emails(crumb["message"])
+    return crumb
