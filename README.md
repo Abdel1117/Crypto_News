@@ -556,19 +556,29 @@ Deux services gratuits préviennent par e-mail quand quelque chose ne marche plu
 À savoir :
 
 - Une panne du SMTP n'est vue que lorsqu'un e-mail doit partir.
-- Docker ne redémarre pas un backend bloqué, il l'affiche en `unhealthy` dans `docker compose ps`. Pour le relancer : `docker compose -f docker-compose-prod.yml restart backend`.
+- `/health` passe directement de Next à l'API : une panne limitée au relais `/api` de nginx (connexion et prix en panne, pages affichées) n'est pas vue.
+- Docker ne redémarre pas un backend bloqué, il l'affiche en `unhealthy` dans `docker compose -f docker-compose-prod.yml ps`. Pour le relancer : `docker compose -f docker-compose-prod.yml restart backend`.
 - Un certificat expiré est signalé le jour où il expire, pas avant.
 
 **1. Healthchecks.io :** créer un compte, puis une tâche (« check ») par ligne, avec une période simple.
 
 | Tâche | Variable | Période | Tolérance (« grace time ») |
 |---|---|---|---|
-| Alertes de prix | `HEALTHCHECK_PRICE_ALERTS_URL` | 10 minutes | 20 minutes |
+| Alertes de prix | `HEALTHCHECK_PRICE_ALERTS_URL` | 10 minutes | 25 minutes |
 | Envois programmés | `HEALTHCHECK_PRICE_SCHEDULES_URL` | 1 minute | 15 minutes |
-| Valeurs des portefeuilles | `HEALTHCHECK_SNAPSHOTS_URL` | 1 heure | 1 heure |
+| Valeurs des portefeuilles | `HEALTHCHECK_SNAPSHOTS_URL` | 1 heure | 2 heures |
 | Sauvegardes | `HEALTHCHECK_BACKUP_URL` | 1 jour | 2 heures |
 
-Copier l'adresse de chaque tâche (`https://hc-ping.com/…`) dans le `.env` du serveur, puis relancer les services avec `docker compose -f docker-compose-prod.yml up -d`. Les périodes correspondent aux intervalles par défaut : si vous changez `PRICE_ALERT_INTERVAL`, `PRICE_SCHEDULE_INTERVAL` ou `SIM_SNAPSHOT_INTERVAL`, changez aussi la période de la tâche.
+Copier l'adresse de chaque tâche (`https://hc-ping.com/…`) dans le `.env` du serveur, puis relancer les services. nginx est relancé aussi : il garde sinon l'ancienne adresse interne du backend.
+
+```bash
+docker compose -f docker-compose-prod.yml up -d
+docker compose -f docker-compose-prod.yml restart nginx
+```
+
+**Vérifier ensuite que les quatre tâches passent au vert** en quelques minutes : chacune envoie un signal au démarrage. Une tâche qui n'a jamais reçu de signal n'envoie jamais d'e-mail, donc elle ne surveille rien. Dans ce cas, vérifier son adresse et les logs du backend ou de `db-backup` ; sans SMTP, les alertes et les envois programmés ne démarrent pas.
+
+Les périodes correspondent aux intervalles par défaut : si vous changez `PRICE_ALERT_INTERVAL`, `PRICE_SCHEDULE_INTERVAL` ou `SIM_SNAPSHOT_INTERVAL`, changez aussi la période de la tâche.
 
 **2. Sentry :** une fois `/health` en ligne, créer une organisation en choisissant la région **UE** (ce choix est définitif), puis :
 

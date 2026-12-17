@@ -94,14 +94,20 @@ tout le reste fonctionne, n'est pas vue, car l'offre gratuite n'a qu'un moniteur
 
 Chaque tâche envoie un signal à Healthchecks.io **quand elle réussit**. Sans
 signal dans le délai prévu, Healthchecks.io envoie un e-mail. Une boucle
-bloquée, plantée ou jamais démarrée est donc vue de la même façon.
+bloquée, plantée ou jamais démarrée est donc vue de la même façon, à condition
+que la tâche ait déjà reçu un premier signal : avant, Healthchecks.io la
+considère comme neuve et n'envoie rien.
 
 | Tâche | Variable (`.env`) | Période | Tolérance |
 |---|---|---|---|
-| Alertes de prix | `HEALTHCHECK_PRICE_ALERTS_URL` | 10 min | 20 min |
+| Alertes de prix | `HEALTHCHECK_PRICE_ALERTS_URL` | 10 min | 25 min |
 | Envois programmés | `HEALTHCHECK_PRICE_SCHEDULES_URL` | 1 min | 15 min |
-| Snapshots de simulation | `HEALTHCHECK_SNAPSHOTS_URL` | 1 h | 1 h |
+| Snapshots de simulation | `HEALTHCHECK_SNAPSHOTS_URL` | 1 h | 2 h |
 | Sauvegarde | `HEALTHCHECK_BACKUP_URL` | 24 h | 2 h |
+
+Corrigé après relecture : pour les boucles, la tolérance dépasse la période, car elles attendent
+leur intervalle **après** chaque passage. Avec 1 h et 1 h, un seul signal manqué
+suffisait à déclencher une fausse alerte.
 
 Les périodes suivent les intervalles par défaut : changer
 `PRICE_ALERT_INTERVAL`, par exemple, oblige à changer celle de Healthchecks.io.
@@ -122,7 +128,8 @@ valeurs de retour actuelles des services (`check_all`, `send_due`,
 Le signal est une requête HTTP avec un délai maximal de 10 secondes. Son échec
 est écrit en avertissement dans les logs et n'a aucun autre effet.
 
-Pour la sauvegarde, `backup.sh` envoie le signal à la toute fin, avec `wget`,
+Pour la sauvegarde, `backup.sh` envoie le signal à la toute fin, avec `wget`, en
+trois essais (la prochaine occasion est un jour plus tard),
 sans que son échec fasse échouer la sauvegarde. Un disque plein se voit aussi
 par là : la sauvegarde échoue, le signal manque.
 
