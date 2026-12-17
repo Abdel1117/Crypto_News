@@ -14,6 +14,8 @@ export interface CspOptions {
   /** NEXT_PUBLIC_API_BACK_END and NEXT_PUBLIC_WS_BACK_END. */
   apiUrl?: string;
   wsUrl?: string;
+  /** NEXT_PUBLIC_SENTRY_DSN: the page sends its errors to that host. */
+  sentryDsn?: string;
 }
 
 const GOOGLE_SIGN_IN = "https://accounts.google.com/gsi/";
@@ -34,8 +36,9 @@ export function createNonce(): string {
   return btoa(crypto.randomUUID());
 }
 
-export function buildCsp({ nonce, isDev, apiUrl, wsUrl }: CspOptions): string {
+export function buildCsp({ nonce, isDev, apiUrl, wsUrl, sentryDsn }: CspOptions): string {
   const api = originOf(apiUrl);
+  const sentry = originOf(sentryDsn);
   // Only when the API isn't served by the site itself (development).
   const backends = [api, originOf(wsUrl)].filter((o): o is string => o !== null);
 
@@ -56,7 +59,13 @@ export function buildCsp({ nonce, isDev, apiUrl, wsUrl }: CspOptions): string {
     // Articles are Markdown: their images can come from any https site.
     "img-src": ["'self'", "data:", "blob:", "https:", ...(api ? [api] : [])],
     "font-src": ["'self'"],
-    "connect-src": ["'self'", ...backends, PLAUSIBLE, GOOGLE_SIGN_IN],
+    "connect-src": [
+      "'self'",
+      ...backends,
+      PLAUSIBLE,
+      GOOGLE_SIGN_IN,
+      ...(sentry ? [sentry] : []),
+    ],
     "frame-src": [GOOGLE_SIGN_IN],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

@@ -97,13 +97,14 @@ class TestMissingMonitoring:
         "HEALTHCHECK_PRICE_SCHEDULES_URL",
         "HEALTHCHECK_SNAPSHOTS_URL",
         "HEALTHCHECK_BACKUP_URL",
+        "SENTRY_DSN",
     )
 
     async def warnings(self, monkeypatch, started, env, configured):
         configure(monkeypatch)  # email is on: its own warning stays out of the way
         monkeypatch.setattr(settings, "ENV", env)
         for name in self.VARIABLES:
-            monkeypatch.setattr(settings, name, "https://hc.test/x" if name in configured else "")
+            monkeypatch.setattr(settings, name, "https://x.test/x" if name in configured else "")
         with patch.object(main.logger, "warning") as warning:
             await started()
         return warning.call_args_list
@@ -115,7 +116,7 @@ class TestMissingMonitoring:
         assert calls == [
             call(
                 "Monitoring is off, variables not set: %s",
-                "HEALTHCHECK_PRICE_ALERTS_URL, HEALTHCHECK_PRICE_SCHEDULES_URL, HEALTHCHECK_BACKUP_URL",
+                "HEALTHCHECK_PRICE_ALERTS_URL, HEALTHCHECK_PRICE_SCHEDULES_URL, HEALTHCHECK_BACKUP_URL, SENTRY_DSN",
             )
         ]
 

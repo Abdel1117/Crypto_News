@@ -25,7 +25,7 @@ export default function PolitiqueConfidentialitePage() {
           eyebrow="Vie privée & RGPD"
           title="Politique de"
           highlight="confidentialité"
-          updatedAt="6 novembre 2026"
+          updatedAt="17 décembre 2026"
         />
 
         <LegalSection title="Responsable du traitement">
@@ -84,7 +84,16 @@ export default function PolitiqueConfidentialitePage() {
               <strong>Préférences et mesure d&apos;audience</strong> : votre
               choix de consentement aux cookies (stocké dans votre navigateur)
               et, si vous l&apos;acceptez, des statistiques de fréquentation
-              anonymisées.
+              anonymisées ;
+            </li>
+            <li>
+              <strong>Rapports d&apos;erreurs techniques</strong> : quand une
+              page ou le serveur rencontre une erreur, son type, la page
+              concernée (sans ses paramètres), les dernières pages visitées et
+              les derniers clics avant l&apos;erreur, votre navigateur, sa langue
+              et son fuseau horaire, et parfois le numéro interne de votre
+              compte, sans adresse e-mail ni adresse IP, pour corriger les
+              pannes.
             </li>
           </ul>
         </LegalSection>
@@ -102,8 +111,9 @@ export default function PolitiqueConfidentialitePage() {
               à tout moment ;
             </li>
             <li>
-              L&apos;intérêt légitime, pour la sécurité du site et la réponse à
-              vos demandes via le formulaire de contact.
+              L&apos;intérêt légitime, pour la sécurité du site, le suivi des
+              erreurs qui permet de le corriger, et la réponse à vos demandes
+              via le formulaire de contact.
             </li>
           </ul>
         </LegalSection>
@@ -133,6 +143,10 @@ export default function PolitiqueConfidentialitePage() {
               jour, aucun cookie marketing n&apos;est déposé sur le site.
             </li>
           </ul>
+          <p>
+            Le suivi des erreurs ne dépose ni cookie ni traceur, et
+            n&apos;enregistre rien dans votre navigateur.
+          </p>
         </LegalSection>
 
         <LegalSection title="Destinataires des données">
@@ -141,9 +155,10 @@ export default function PolitiqueConfidentialitePage() {
             commerciales. Elles peuvent être transmises aux prestataires
             techniques strictement nécessaires au fonctionnement du site :
             hébergeur (Hostinger), service d&apos;authentification Google (si
-            vous choisissez de vous connecter via Google) et service
+            vous choisissez de vous connecter via Google), service
             d&apos;envoi d&apos;e-mails pour le formulaire de contact et les
-            alertes de prix.
+            alertes de prix, et Sentry (Functional Software, Inc.) pour le suivi
+            des erreurs, avec des données hébergées dans l&apos;Union européenne.
           </p>
         </LegalSection>
 
@@ -175,8 +190,9 @@ export default function PolitiqueConfidentialitePage() {
             </li>
             <li>
               Messages du formulaire de contact : conservés le temps nécessaire
-              au traitement de votre demande.
+              au traitement de votre demande ;
             </li>
+            <li>Rapports d&apos;erreurs techniques : 30 jours.</li>
           </ul>
         </LegalSection>
 
